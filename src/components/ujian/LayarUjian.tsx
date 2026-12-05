@@ -48,7 +48,14 @@ type Props = {
   pelanggaranAwal: number;
   onSelesai: (jamKumpul: string) => void;
   onLoginHabis: () => void;
+  /** Ambil ulang state ujian dari server (dipakai bila konfirmasi kumpul otomatis tak kunjung datang). */
+  onMuatUlang: () => void;
 };
+
+/** Lama menunggu konfirmasi kumpul otomatis sebelum menampilkan jalan keluar di layar "Waktu berakhir". */
+const BATAS_TUNGGU_DITUTUP_MS = 20_000;
+/** Satu tekan PrintScreen memicu keydown dan keyup; pemicu dalam jendela ini dihitung satu kejadian. */
+const JEDA_DEDUP_TANGKAP_MS = 1_000;
 
 function hitungFase(w: Waktu, now: number): FaseLokal {
   if (now < Date.parse(w.selesai)) return 'BERLANGSUNG';
@@ -77,6 +84,10 @@ export function LayarUjian(p: Props) {
   const pelanggaran = useRef(p.pelanggaranAwal);
   const keluarSejak = useRef<number | null>(null);
   const selesaiRef = useRef(false);
+  const timerTutupLayar = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tangkapTerakhir = useRef(0);
+  const [tungguLama, setTungguLama] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   const fase = hitungFase(waktu, now);
   const bisaUbah = fase === 'BERLANGSUNG' || fase === 'TOLERANSI_EDIT';
@@ -117,12 +128,33 @@ export function LayarUjian(p: Props) {
   }, []);
 
   // Saat waktu ditutup: server memaksa kumpul; tunggu konfirmasinya.
+  // Overlay "Waktu berakhir" tidak boleh menetap tanpa jalan keluar: setelah BATAS_TUNGGU_DITUTUP_MS
+  // tampilkan status koneksi dan tombol untuk mengambil ulang state dari server.
   useEffect(() => {
     if (fase !== 'DITUTUP') return;
+    // Tutup overlay lain agar layar tidak bertumpuk gelap.
+    setKonfirmasiKumpul(false);
+    setPanelBuka(false);
+    setPeringatan((n) => (n != null && n < 3 ? null : n));
     const id = setInterval(() => pengelola.current?.detak(), 2000);
     pengelola.current?.detak();
-    return () => clearInterval(id);
+    const tunggu = setTimeout(() => setTungguLama(true), BATAS_TUNGGU_DITUTUP_MS);
+    return () => {
+      clearInterval(id);
+      clearTimeout(tunggu);
+    };
   }, [fase]);
+
+  useEffect(() => {
+    const perbarui = () => setOffline(!navigator.onLine);
+    perbarui();
+    window.addEventListener('online', perbarui);
+    window.addEventListener('offline', perbarui);
+    return () => {
+      window.removeEventListener('online', perbarui);
+      window.removeEventListener('offline', perbarui);
+    };
+  }, []);
 
   // ---------- Anti-kecurangan ----------
   const catat = useCallback((kode: string, data: Record<string, unknown> = {}) => pengelola.current?.catat(kode, data), []);
@@ -138,9 +170,15 @@ export function LayarUjian(p: Props) {
     evs.forEach((ev) => document.addEventListener(ev, blokir));
 
     const tangkapLayar = (tombol: string) => {
+      // Satu timer saja: tiap pemicu baru memperpanjang layar hitam 3 detik dari sekarang.
       setTutupLayar(true);
-      setTimeout(() => setTutupLayar(false), 3000);
+      if (timerTutupLayar.current) clearTimeout(timerTutupLayar.current);
+      timerTutupLayar.current = setTimeout(() => setTutupLayar(false), 3000);
       navigator.clipboard?.writeText(' ').catch(() => undefined);
+      // keydown + keyup PrintScreen = satu kejadian, jangan dicatat dua kali (AMAN-04).
+      const t = performance.now();
+      if (t - tangkapTerakhir.current < JEDA_DEDUP_TANGKAP_MS) return;
+      tangkapTerakhir.current = t;
       catat('PRINTSCREEN_TERDETEKSI', { tombol });
     };
     const tombol = (e: KeyboardEvent) => {
@@ -207,8 +245,18 @@ export function LayarUjian(p: Props) {
     document.addEventListener('visibilitychange', vis);
     window.addEventListener('blur', blur);
     window.addEventListener('focus', focus);
-    const sentuh = () => pastikanAudioAktif();
+    // Blur soal harus selalu bisa pulih: event `focus` tidak selalu terpicu (keluar layar penuh,
+    // dialog izin browser, iOS). Pulihkan juga saat siswa menyentuh/mengetik di halaman, dan cek berkala.
+    const pulihkanFokus = () => {
+      if (document.visibilityState === 'visible' && document.hasFocus()) kembali();
+    };
+    const sentuh = () => {
+      pastikanAudioAktif();
+      pulihkanFokus();
+    };
     window.addEventListener('pointerdown', sentuh);
+    window.addEventListener('keydown', pulihkanFokus);
+    const cekFokus = setInterval(pulihkanFokus, 1000);
 
     // Layar penuh (AMAN-05)
     const fsDidukung = !!document.fullscreenEnabled && !iOS();
@@ -252,6 +300,9 @@ export function LayarUjian(p: Props) {
       window.removeEventListener('blur', blur);
       window.removeEventListener('focus', focus);
       window.removeEventListener('pointerdown', sentuh);
+      window.removeEventListener('keydown', pulihkanFokus);
+      clearInterval(cekFokus);
+      if (timerTutupLayar.current) clearTimeout(timerTutupLayar.current);
       document.removeEventListener('fullscreenchange', fs);
       kunci?.release().catch(() => undefined);
     };
@@ -508,6 +559,18 @@ export function LayarUjian(p: Props) {
             <Loader2 className="mx-auto h-10 w-10 animate-spin text-emas" />
             <p className="mt-3 font-heading text-xl font-bold">Waktu ujian telah berakhir</p>
             <p className="mt-1 text-sm text-slate-300">Sistem sedang mengumpulkan jawaban Anda secara otomatis…</p>
+            {tungguLama && (
+              <div className="mx-auto mt-5 max-w-sm rounded-xl bg-white/10 p-4 text-sm">
+                <p className="text-slate-200">
+                  {offline
+                    ? 'Perangkat sedang offline. Jawaban tetap tersimpan di perangkat dan akan dikirim saat koneksi pulih.'
+                    : 'Konfirmasi dari server belum diterima. Jawaban yang sudah tersimpan tetap aman.'}
+                </p>
+                <button className="btn mt-3 w-full bg-white text-navy hover:bg-slate-100" onClick={p.onMuatUlang}>
+                  Muat ulang status
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

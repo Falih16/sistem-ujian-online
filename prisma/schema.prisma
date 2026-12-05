@@ -58,6 +58,7 @@ model Guru {
   passwordHash String
   penugasan    Penugasan[]
   paket        PaketSoal[]
+  mengawas     PengawasSesi[]
 }
 
 model Admin {
@@ -151,6 +152,32 @@ model SesiUjian {
   paket               PaketSoal     @relation(fields: [paketId], references: [id])
   kelas               SesiKelas[]
   peserta             PesertaSesi[]
+  pengawas            PengawasSesi[]
+  beritaAcara         BeritaAcara?
+}
+
+// Guru yang ditugaskan admin mengawasi sesi. Pengawas hanya memantau, tidak mendapat akses ke soal.
+model PengawasSesi {
+  sesiId Int
+  guruId Int
+  sesi   SesiUjian @relation(fields: [sesiId], references: [id], onDelete: Cascade)
+  guru   Guru      @relation(fields: [guruId], references: [id])
+
+  @@id([sesiId, guruId])
+}
+
+// Berita acara pelaksanaan ujian, satu per sesi, diisi pengawas.
+model BeritaAcara {
+  id          Int       @id @default(autoincrement())
+  sesiId      Int       @unique
+  ruang       String    @default("")
+  catatan     String    @default("") // kejadian selama ujian
+  rekap       String    @default("{}") // JSON snapshot RekapKehadiran (lihat src/lib/pengawas.ts)
+  status      String    @default("DRAF") // DRAF | FINAL
+  diisiOlehId Int? // guruId terakhir yang menyimpan
+  finalAt     DateTime?
+  updatedAt   DateTime  @updatedAt
+  sesi        SesiUjian @relation(fields: [sesiId], references: [id], onDelete: Cascade)
 }
 
 model SesiKelas {
