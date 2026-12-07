@@ -1,68 +1,86 @@
 # CONTEXT.md
 
-Catatan kerja yang hidup untuk melanjutkan proyek antar sesi Claude Code dan antar anggota tim. Panduan teknis ada di `CLAUDE.md`, sedangkan akun demo dan skenario ada di `README.md`. Perbarui file ini di akhir setiap sesi dengan `/handoff`.
+Catatan kerja yang hidup untuk melanjutkan proyek antar sesi Claude Code dan antar anggota tim. Panduan teknis ada di `CLAUDE.md`. Rencana versi full ada di `docs/ROADMAP-VERSI-FULL.md` dan `docs/PEMBAGIAN-TUGAS.md`. Catatan persiapan demo November (mkcert, firewall WSL, checklist) sudah diarsipkan di `docs/arsip/demo-2026-11.md`. Perbarui file ini di akhir setiap sesi dengan `/handoff`.
 
 ## Fokus saat ini
 
-**Persiapan demo Sabtu, 28 November 2026.** Prioritasnya stabilitas: perbaikan bug dan latihan skenario demo (segmen 2–8 di README). Fitur baru dan upgrade versi mayor ditunda sampai demo selesai.
+**Versi full, server di VPS** (diputuskan 7 Des 2026). Urutan pengerjaan dari `docs/PEMBAGIAN-TUGAS.md`: Raka menyelesaikan fondasi #1 (PostgreSQL + migrasi Prisma) dan #2 (skema banyak file) lebih dulu. Sambil menunggu, Jo dan Gusti mengerjakan tugas yang tidak mengubah skema.
 
 ## Status terkini
 
-_Terakhir diperbarui: 2026-11-26 (sore)_
+_Terakhir diperbarui: 2026-12-07_
 
 **Git**
-- Branch `kolaborasi-natan` di `7ae8829` (commit dokumentasi agen) sudah di-push dan melacak `origin/kolaborasi-natan`. PR ke `upstream/main` belum dicek atau dibuat.
-- `main`, `origin/main`, dan `upstream/main` (pada fetch terakhir, 26 Nov), serta tag `v1.1-demo`, masih di `09e164a`.
-- `CONTEXT.md` punya perubahan yang belum di-commit (update sesi ini).
+- Branch aktif `god-is-good` di `158e1e1`, melacak `upstream/god-is-good`. Branch ini memuat fitur guru pengawas + berita acara serta `docs/PEMBAGIAN-TUGAS.md`.
+- `upstream/main` di `477091a` (roadmap versi full). `main` lokal di `a3cbee7` dan melacak `origin/main`, bukan `upstream/main`.
+- Tag `v0.9.1` yang disebut `PEMBAGIAN-TUGAS.md` belum ada di lokal maupun upstream. Yang ada hanya `v1.1-demo` (`09e164a`).
+- Branch `kolaborasi-natan` hanya ada di `origin`, tidak ada branch lokalnya.
 
-**Lingkungan lokal (laptop WSL Ubuntu-26.04)**
-- Pemeriksaan 26 Nov: `typecheck` lolos, `test` lolos 7/7, dan `build` berhasil (build terakhir sekitar 16:45).
-- `.env` (isi sama dengan `.env.example`) dan `data/ujian.db` dibuat 26 Nov sekitar 13:48. Jadwal dummy relatif ke jam itu, jadi **sesi Sejarah sudah lewat**. Jalankan `demo:reset` sebelum gladi, dan matikan server dulu.
-- Server `npm run start:https` sedang berjalan di terminal pengguna (port 3443), tidak dikelola Claude.
+**Lingkungan lokal (laptop WSL)**
+- `data/ujian.db`, `.env`, dan build `.next/` masih dari 26 Nov, sebelum skema `PengawasSesi` dan `BeritaAcara` masuk. Sebelum menjalankan aplikasi di branch ini: matikan server, jalankan `npm run demo:reset`, lalu `npm run build` bila memakai `start:https`.
+- `/cek` belum dijalankan di branch `god-is-good`.
 
-**HTTPS & jaringan**
-- Sertifikat mkcert 1.4.4 (dipasang lewat apt) untuk `localhost`, `127.0.0.1`, dan `192.168.18.100`. Lokasinya `certs/cert.pem` dan `certs/key.pem` (di-gitignore), berlaku sampai Feb 2029. Root CA: `~/.local/share/mkcert/rootCA.pem` (di Windows: `\\wsl.localhost\Ubuntu-26.04\home\asus\.local\share\mkcert\rootCA.pem`), berlaku sampai 2036. **Jangan bagikan `rootCA-key.pem`.**
-- `https://192.168.18.100:3443` sudah terbukti bisa dibuka dari laptop dan dari HP. Di HP, alamat harus diketik lengkap dengan `https://`.
-- WSL memakai `networkingMode=Mirrored`, jadi IP LAN Windows sama dengan IP WSL. Wi-Fi laptop: "Ramu Saji Office 5G 2", profil Windows **Public**.
-- Firewall Hyper-V untuk WSL memblokir semua koneksi masuk secara default (`DefaultInboundAction: Block`). Inilah penyebab HP awalnya gagal terhubung. Solusinya aturan `WSL-Ujian-SMAS` (inbound TCP 3000 dan 3443), yang sudah dipasang dan diverifikasi. Kalau aturannya hilang, buat ulang di PowerShell Admin: `New-NetFirewallHyperVRule -Name "WSL-Ujian-SMAS" -DisplayName "Ujian SMAS (3000, 3443)" -Direction Inbound -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -Protocol TCP -LocalPorts 3000,3443`.
-- Kalau IP berubah (misalnya Wi-Fi lokasi demo berbeda): `mkcert -cert-file certs/cert.pem -key-file certs/key.pem localhost 127.0.0.1 <IP-baru>`, lalu restart `start:https`. Build ulang tidak diperlukan, dan CA tetap sama, jadi HP tidak perlu dipasangi CA lagi.
+## Status per bagian
 
-### Kondisi npm (diperiksa 26 Nov)
+Setiap orang memperbarui bagiannya sendiri. Nomor tugas mengikuti `docs/PEMBAGIAN-TUGAS.md`.
 
-- `npm audit` melaporkan 8 celah (5 high, 3 moderate). Semuanya transitif lewat `next` (postcss), `prisma` (effect, deepmerge-ts, @prisma/config), dan `exceljs` (uuid). Celah-celah itu hanya terpakai saat build atau di CLI, jadi risikonya rendah untuk aplikasi ini. Perbaikannya butuh upgrade mayor, jadi **ditunda sampai setelah demo**.
-- Ada dua paket extraneous (`@img/sharp-wasm32`, `@emnapi/runtime`) yang tidak berbahaya dan bisa dibersihkan dengan `npm prune`.
-- Versi npm lokal 9.2.0, sehingga field `allowScripts` di `package.json` kemungkinan diabaikan. Pertimbangkan `npm i -g npm@10`.
+### Raka: admin & server
 
-## Checklist menuju demo
+Dianalisis 7 Des 2026 dari kode di branch `god-is-good`.
 
-Disusun dari README. Centang setelah dilakukan.
+| # | Tugas | Status |
+|---|---|---|
+| 1–2 | PostgreSQL + migrasi, skema banyak file | Belum |
+| 3 | Transaksi penutupan sesi | Belum |
+| 4 | Penjadwal terpisah / dikunci | Belum (tidak mendesak selama satu VPS, satu proses) |
+| 5 | WIB | Sebagian: input form sesi `+07:00`, tampilan `Asia/Jakarta`. `TZ` server, `timestamptz`, dan Excel belum |
+| 6 | Hapus jalur demo | Belum |
+| 7 | Reverse proxy + Let's Encrypt | Belum |
+| 8 | CI | Belum (tidak ada `.github/`) |
+| 9 | Data master (CRUD, import Excel) | Belum (halaman hanya-lihat) |
+| 10 | Atur jam / perpanjang waktu | Belum |
+| 11 | Edit/hapus sesi, jadwal massal | Belum (`api/admin/sesi` hanya `POST`) |
+| 12 | Ruang & pengawas | Sebagian: penugasan pengawas dan baca berita acara sudah ada. Ruang yang ditetapkan admin belum ada (sekarang diisi pengawas di berita acara) |
+| 13–14 | Backup, halaman kesehatan | Belum |
+| 15 | Pengaturan baru (sirine, jendela unggah) | Belum |
+| 16 | Keamanan login | Belum (hanya captcha, cookie tanpa `secure`) |
+| 17 | Pantau lebih ringan | Belum |
+| 18 | Log admin mengikuti log minimal | Belum |
+| 19 | Hapus teks "demo" | Belum (`admin/(app)/data/page.tsx`, `FormPengaturan.tsx`, `LoginShell.tsx`, `app/layout.tsx`, `README.md`) |
+| 20 | Test hak akses admin, penutupan sesi | Belum |
 
-- [x] `cp .env.example .env`, lalu cek `ADMIN_PASSWORD` dan `TOLERANSI_KUMPUL_MENIT=3`
-- [x] Pasang `mkcert` di WSL
-- [x] Buat sertifikat dengan `mkcert` untuk `localhost` dan IP laptop server, simpan di `certs/cert.pem` dan `certs/key.pem`
-- [ ] Impor root CA ke Windows (Trusted Root Certification Authorities) agar browser laptop memercayai sertifikat
-- [ ] Pasang root CA mkcert (`mkcert -CAROOT`) di setiap HP demo
-- [x] `npm run build && npm run start:https` berjalan dan sudah diverifikasi dari laptop serta HP
-- [x] Buka port 3000 dan 3443 di firewall Hyper-V (aturan `WSL-Ujian-SMAS`)
-- [x] HP bisa membuka `https://192.168.18.100:3443`
-- [ ] Pastikan Wake Lock jalan di HP: setelah CA terpasang, layar tetap menyala selama ujian, dan log siswa tidak mencatat "Layar tetap menyala tidak tersedia"
-- [ ] Gladi lengkap segmen 2–8 **paling lambat H-1 (Jumat, 27 Nov)**
-- [ ] Hari demo: matikan server, jalankan `npm run demo:reset -- --mulai <jam mulai demo>`, lalu nyalakan lagi
-- [ ] Siapkan `contoh-gambar/penampang-daun.png` untuk diunggah guru di segmen 2
+Temuan terbuka di kode admin:
+1. `ATUR_PENGAWAS` tidak memeriksa status berita acara (`src/app/api/admin/sesi/[id]/aksi/route.ts`). Cetakan berita acara membaca daftar pengawas secara langsung (`src/lib/pengawas.ts`), jadi berita acara yang sudah Final bisa berubah nama pengawasnya.
+2. `POST /api/admin/sesi` menerima jam mulai di masa lalu. Penjadwal langsung menutup sesi itu dan menandai semua siswa `TIDAK_HADIR`, padahal belum ada edit/hapus sesi.
+3. Paksa kumpul semua dan `tutupSesi()` meng-update peserta satu per satu tanpa syarat `jamKumpul: null` dan tanpa transaksi, sehingga kumpul `MANUAL` yang terjadi bersamaan bisa tertimpa. Dikerjakan bersama tugas #3.
+4. `kelasIds` yang tidak ada dan tanggal mustahil (mis. `2026-02-31`) lolos validasi di `POST /api/admin/sesi`, lalu gagal sebagai galat 500.
+5. Reset password tidak menonaktifkan `SesiLogin` yang masih aktif.
+6. Sesi yang mencakup kelas lintas grup memberi Admin Grup akses ke seluruh pesertanya (`aksesSesiAdmin()` memakai `.some()`).
+
+### Jo: murid
+
+Belum dicatat di file ini. Lihat `docs/PEMBAGIAN-TUGAS.md`.
+
+### Gusti: guru
+
+Belum dicatat di file ini. Lihat `docs/PEMBAGIAN-TUGAS.md`.
 
 ## Keputusan & batasan
 
-- Demo memakai **HTTPS** (`npm run start:https` + mkcert), tidak memakai HTTP biasa. Tanpa HTTPS, Wake Lock di HP tidak jalan. Layar HP yang mati sendiri dicatat sebagai pelanggaran "keluar tab", sehingga siswa bisa kena pelanggaran palsu dan sirine. Diputuskan 26 Nov.
-- Tidak ada upgrade versi mayor dan tidak ada `npm audit fix --force` sebelum demo.
-- Demo harus berjalan tanpa internet, jadi tidak boleh ada dependensi atau CDN eksternal.
-- Dokumentasi agen (`CLAUDE.md`, `CONTEXT.md`, `.claude/`, `docs/`) di-commit ke `kolaborasi-natan` agar ikut terbagi lewat PR.
-- Claude tidak bisa mengunduh atau memasang binary sendiri, karena ditolak sistem izin. Pemasangan alat (apt dan sejenisnya) serta perintah yang butuh hak Administrator Windows dijalankan oleh pengguna, misalnya lewat `! <perintah>` atau PowerShell Admin.
+Keputusan pemilik proyek lengkapnya ada di `docs/PEMBAGIAN-TUGAS.md`. Ringkasnya:
+- Server di **VPS**, diakses lewat internet. Database PostgreSQL, di VPS yang sama atau Supabase (belum diputuskan; rekomendasinya VPS).
+- Satu database, dengan definisi akun di file skema tersendiri (`prisma/schema/akun.prisma`).
+- Login tetap memakai sistem sendiri (bcrypt + `SesiLogin`).
+- Pengawas adalah guru yang ditugaskan per sesi, bukan jenis akun baru.
+- Versi full: hanya pindah tab yang dihitung pelanggaran. Log siswa dibuat minimal (login, mulai, kumpul, pindah tab).
+- Claude tidak bisa mengunduh atau memasang binary sendiri, karena ditolak sistem izin. Pemasangan alat dan perintah yang butuh hak Administrator Windows dijalankan pengguna, misalnya lewat `! <perintah>`.
 
 ## Pertanyaan terbuka
 
-- File PRD v1.0 dan Dokumen MVP Demo belum ada di repo. Simpan di `docs/` (lihat `docs/README.md`) agar arti kode kebutuhan (AUTH-01, UJI-09, dst.) bisa dicek.
-- Apakah demo memakai Wi-Fi yang sama ("Ramu Saji Office 5G 2")? Kalau berbeda: buat ulang sertifikat untuk IP baru, lalu uji ulang akses dari HP. Wi-Fi tempat lain bisa memakai *client isolation*, yaitu perangkat di jaringan itu tidak bisa saling terhubung.
-- Apakah root CA sudah dipasang di Windows dan HP? Belum dikonfirmasi; status di checklist masih belum dicentang.
+- Titik cabang untuk branch `raka/admin-...` dan kawan-kawan: tag `v0.9.1` belum ada. Perlu disepakati apakah memakai `upstream/god-is-good`, `upstream/main`, atau tag baru, dan ke branch mana PR diarahkan.
+- Database di VPS atau Supabase, penyedia VPS, domain, dan siapa yang mengelola server.
+- Apakah sesi lintas grup (temuan no. 6) memang boleh dibuat?
+- File PRD v1.0 belum ada di `docs/`, jadi kode kebutuhan baru belum bisa diberikan.
 
 ## Glosarium
 
@@ -78,7 +96,7 @@ Disusun dari README. Centang setelah dilakukan.
 | Kumpul, `caraKumpul` | Submit jawaban: `MANUAL` (siswa), `OTOMATIS` (penjadwal server), `PAKSA_ADMIN` |
 | Toleransi edit / kumpul | Jeda setelah jam selesai: jawaban masih bisa diubah (edit), lalu hanya bisa dikumpulkan (kumpul) |
 | Ragu | Tanda "ragu-ragu" pada jawaban. Tidak dicatat di log |
-| Pelanggaran, sirine | Keluar tab, PrintScreen, keluar layar penuh. Pelanggaran ke-3 membunyikan sirine dan memberi notifikasi di dashboard |
+| Pelanggaran, sirine | Di kode saat ini: keluar tab, PrintScreen, keluar layar penuh. Pelanggaran ke-3 membunyikan sirine dan memberi notifikasi di dashboard. Versi full: hanya pindah tab |
 | Grup kelas / angkatan | Pengelompokan kelas (mis. Angkatan XI) yang menjadi cakupan Admin Grup |
 | Admin Utama / Admin Grup | `UTAMA` mengelola semua grup dan Pengaturan; `GRUP` hanya grupnya |
 | Penugasan | Relasi guru, mapel, dan kelas yang diajarnya |
@@ -91,22 +109,15 @@ Disusun dari README. Centang setelah dilakukan.
 
 Entri terbaru di atas. Isi setiap entri: apa yang dikerjakan, apa yang belum selesai, dan langkah berikutnya.
 
-### 2026-11-26: HTTPS lokal & akses dari HP
+### 2026-12-07: Analisis bagian admin & penyusunan ulang dokumen agen (Raka)
 
 - **Dikerjakan:**
-  - Pengguna memasang mkcert lewat apt. Sertifikat untuk `localhost`, `127.0.0.1`, dan `192.168.18.100` dibuat di `certs/`.
-  - Build produksi dijalankan, dan `start:https` diverifikasi dari laptop (curl 200, sertifikat valid terhadap CA).
-  - HP awalnya gagal terhubung. Penyebabnya firewall Hyper-V WSL (inbound Block). Pengguna menambahkan aturan `WSL-Ujian-SMAS` (TCP 3000 dan 3443), lalu HP berhasil membuka `https://192.168.18.100:3443`.
-  - Diputuskan tetap memakai HTTPS untuk demo (alasannya di Keputusan).
-- **Gagal / dicatat:** unduhan binary mkcert oleh Claude ditolak sistem izin, lalu diganti dengan pemasangan apt oleh pengguna.
-- **Belum selesai:**
-  - Root CA belum dikonfirmasi terpasang di Windows dan HP. Wake Lock belum diuji.
-  - `data/ujian.db` belum di-reset (jadwal dummy masih dari 13:48).
-  - Perubahan `CONTEXT.md` belum di-commit.
-- **Berikutnya:** pasang root CA di Windows dan HP, lalu uji Wake Lock. Setelah itu matikan server, jalankan `npm run demo:reset`, nyalakan `start:https` lagi, dan gladi segmen 2–8 paling lambat Jumat, 27 Nov.
+  - Mengambil branch `upstream/god-is-good` ke lokal.
+  - Menganalisis kode admin & server: hasilnya tabel status tugas Raka dan temuan terbuka di atas.
+  - Menulis ulang `CLAUDE.md` dan `CONTEXT.md` untuk versi full + VPS, memindahkan catatan demo ke `docs/arsip/demo-2026-11.md`, dan menyesuaikan `docs/README.md` serta `/handoff`.
+- **Belum selesai:** perubahan dokumen belum di-commit. Titik cabang dan branch tujuan PR belum disepakati (lihat Pertanyaan terbuka).
+- **Berikutnya:** sepakati titik cabang, lalu perbaiki temuan kecil (no. 1, 2, 4, 5) dan tugas #19, atau langsung masuk fondasi #1–#2.
 
-### 2026-11-26: Orientasi & dokumentasi agen
+### Ringkasan sebelumnya (26 Nov 2026, persiapan demo)
 
-- Menganalisis struktur proyek, kondisi git (fork dan upstream sinkron), dan kondisi npm (lihat bagian status).
-- Menambahkan `CLAUDE.md`, `CONTEXT.md`, `.claude/settings.json` (izin perintah verifikasi), slash command `/cek` dan `/handoff`, serta `docs/README.md`.
-- **Berikutnya:** buat `.env` dan DB lokal, siapkan sertifikat HTTPS, lalu jalankan gladi segmen 2–8 sesuai checklist di atas.
+Orientasi proyek, pembuatan dokumentasi agen (`CLAUDE.md`, `CONTEXT.md`, `/cek`, `/handoff`), serta HTTPS lokal dengan mkcert dan firewall WSL untuk akses dari HP. Rinciannya di `docs/arsip/demo-2026-11.md`.
