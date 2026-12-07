@@ -1,6 +1,6 @@
 # Pembagian Tugas Versi Full
 
-_Disusun: 5 Desember 2026. Sumber: `docs/ROADMAP-VERSI-FULL.md`, catatan tambahan pemilik proyek, dan jawaban pemilik proyek atas pertanyaan klarifikasi (bagian [Keputusan](#keputusan-pemilik-proyek))._
+_Disusun: 5 Desember 2026, diperbarui 7 Desember 2026 (server memakai VPS). Sumber: `docs/ROADMAP-VERSI-FULL.md`, catatan tambahan pemilik proyek, dan jawaban pemilik proyek atas pertanyaan klarifikasi (bagian [Keputusan](#keputusan-pemilik-proyek))._
 
 Pekerjaan dibagi per sudut pandang pengguna. Setiap orang memegang satu bagian.
 
@@ -26,7 +26,7 @@ Fokus: semua yang dilihat dan dialami siswa, dari login sampai selesai ujian.
    - Jendela unggah **15 menit** sejak siswa selesai. Lewat dari itu, unggahan ditolak server. Simpan durasinya di Pengaturan (dibuat Raka), jangan ditulis langsung di kode.
    - Format **PNG, JPG, JPEG, PDF**. Periksa isi file (signature), bukan hanya ekstensinya, seperti di `src/app/api/unggah/route.ts`. Tentukan batas ukuran dan jumlah file.
    - Bisa dikerjakan dari HP (ambil foto langsung dari kamera).
-   - Perlu tabel lampiran baru (diajukan ke Raka) dan tempat penyimpanan file (ditentukan Raka sesuai pilihan server, lihat Raka #1). Gusti menampilkannya di halaman koreksi.
+   - Perlu tabel lampiran baru (diajukan ke Raka) dan tempat penyimpanan file di VPS (ditentukan Raka, lihat Raka #1). Gusti menampilkannya di halaman koreksi.
 3. **Zoom dan mode gelap di layar ujian.** Di sudut atas layar ujian (kiri atau kanan), tambahkan tombol **perbesar**, **perkecil**, dan sakelar **mode gelap/terang**. Pilihan siswa tersimpan di perangkat. Watermark, lapisan peringatan, dan gambar soal harus tetap terbaca di mode gelap.
 4. **Aturan pelanggaran baru.** Lihat [Aturan anti-kecurangan baru](#aturan-anti-kecurangan-baru) di bawah.
 
@@ -93,15 +93,15 @@ Fokus: data master, sesi ujian, pemantauan, dan semua yang berjalan di server.
 
 ### Fondasi (kerjakan pertama, karena yang lain bergantung padanya)
 
-1. **Pindah ke PostgreSQL** dan mulai memakai migrasi Prisma (`prisma migrate`). Status menjadi `enum` dan kolom JSON menjadi `Json`. **Tempat PostgreSQL-nya menunggu keputusan internet vs jaringan lokal** (lihat [Pilihan server](#pilihan-server-internet-atau-jaringan-lokal)). Bagian yang sama di kedua pilihan bisa langsung dikerjakan: migrasi Prisma, `enum`/`Json`, skema banyak file (#2), transaksi (#3). Uji di PostgreSQL lokal (misalnya Docker) dulu.
+1. **Pindah ke PostgreSQL** dan mulai memakai migrasi Prisma (`prisma migrate`). Status menjadi `enum` dan kolom JSON menjadi `Json`. Aplikasi berjalan di **VPS** (lihat [Server: VPS](#server-vps)). PostgreSQL dipasang di VPS yang sama atau memakai Supabase; ini belum diputuskan, tetapi migrasi Prisma, `enum`/`Json`, skema banyak file (#2), dan transaksi (#3) sama di kedua pilihan dan bisa langsung dikerjakan. Uji di PostgreSQL lokal (misalnya Docker) dulu.
    - Login tetap memakai sistem sendiri (bcrypt + tabel `SesiLogin`), apa pun pilihannya, supaya aturan satu sesi aktif, captcha, dan login pakai NISN/NIS/NUPTK tidak perlu ditulis ulang.
-   - Penyimpanan file unggahan (gambar soal, foto hitungan) dibuat lewat satu modul, supaya bisa memakai folder lokal atau Supabase Storage tanpa mengubah kode Jo dan Gusti.
+   - Penyimpanan file unggahan (gambar soal, foto hitungan) dibuat lewat satu modul, supaya bisa memakai folder di VPS atau Supabase Storage tanpa mengubah kode Jo dan Gusti.
 2. **Pisahkan definisi akun login guru dan murid ke file skema sendiri**, di database yang sama. Prisma 6 (versi yang dipakai sekarang) mendukung skema banyak file: pindahkan `prisma/schema.prisma` menjadi folder `prisma/schema/`, misalnya `akun.prisma` (Siswa, Guru, Admin, SesiLogin, Captcha), `master.prisma` (Kelas, Grup, Mapel, Penugasan), `soal.prisma`, `ujian.prisma`, `log.prisma`. Relasi antarmodel tetap jalan karena databasenya satu. Alasan tidak dipisah ke database lain ada di [Keputusan](#keputusan-pemilik-proyek) nomor 4.
 3. **Penutupan sesi dibungkus transaksi** (`tutupSesi()` di `src/lib/penutupan.ts`).
-4. **Penjadwal jadi proses terpisah** atau diberi penguncian (misalnya *advisory lock* PostgreSQL), supaya aman bila server lebih dari satu.
+4. **Penjadwal jadi proses terpisah** atau diberi penguncian (misalnya *advisory lock* PostgreSQL), supaya aman bila server lebih dari satu. Dengan satu VPS dan satu proses aplikasi, tugas ini tidak mendesak; kerjakan sebelum menambah instance kedua.
 5. **Zona waktu WIB (UTC+7)** di seluruh sistem. Tampilan sudah memakai `Asia/Jakarta`. Yang perlu dipastikan: proses server dijalankan dengan `TZ=Asia/Jakarta`, input jam di form sesi dan susulan ditafsirkan sebagai WIB, kolom waktu di database memakai `timestamptz`, dan ekspor Excel menampilkan WIB.
 6. **Hapus jalur demo dari produksi**: data contoh dan `demo:reset` jadi khusus pengembangan; perintah setup produksi (buat Admin Utama pertama + Pengaturan awal); hapus `ADMIN_PASSWORD` bersama dan `TOLERANSI_*` dari `.env`.
-7. **Ganti server HTTPS buatan sendiri** (`scripts/https-server.ts`) dengan hosting atau reverse proxy yang menangani TLS.
+7. **Ganti server HTTPS buatan sendiri** (`scripts/https-server.ts`) dengan reverse proxy di VPS (Caddy atau Nginx) dan sertifikat Let's Encrypt untuk domain ujian. HP siswa tidak perlu dipasangi root CA, dan Wake Lock langsung jalan.
 8. **CI** (GitHub Actions: typecheck, test, build) dan kerangka test integrasi yang dipakai Jo dan Gusti.
 
 ### Fitur baru
@@ -110,7 +110,7 @@ Fokus: data master, sesi ujian, pemantauan, dan semua yang berjalan di server.
 10. **Atur waktu ujian secara manual**: admin bisa mengubah jam mulai dan jam selesai sesi kapan saja, termasuk saat sedang berlangsung, dan memperpanjang waktu per sesi atau per siswa. Setiap perubahan tercatat di log.
 11. **Edit dan hapus sesi**, serta **jadwal massal** (banyak sesi sekaligus dari satu tabel).
 12. **Ruang dan penugasan pengawas**: admin menetapkan ruang dan guru pengawas untuk setiap sesi, lalu membaca berita acara yang diisi pengawas. Tampilan pengawas di aplikasi guru dikerjakan Gusti.
-13. **Backup** database dan file unggahan, dengan prosedur pemulihan yang sudah diuji. Caranya bergantung pada pilihan server.
+13. **Backup** database dan file unggahan setiap hari, disimpan di luar VPS, dengan prosedur pemulihan yang sudah diuji. Bila database memakai Supabase, cek juga backup bawaan paketnya.
 14. **Halaman kesehatan sistem**: status penjadwal, siswa online, ukuran database, penyimpanan.
 15. **Pengaturan baru**: sakelar sirine, durasi jendela unggah foto hitungan (default 15 menit), dan sakelar lain yang dibutuhkan Jo/Gusti.
 
@@ -143,7 +143,7 @@ Dengan pengawas pindah ke Gusti, bagian Raka masih paling berat karena semua pek
 
 Catatan dan keputusan pemilik proyek mengubah beberapa poin di `ROADMAP-VERSI-FULL.md`:
 
-- **Database:** PostgreSQL. Lokasinya (Supabase di cloud atau server di jaringan sekolah) belum diputuskan.
+- **Server:** VPS yang diakses lewat internet, bukan server di jaringan lokal sekolah. Database PostgreSQL (di VPS yang sama atau Supabase, belum diputuskan).
 - **Log:** dibuat minimal (login, mulai, kumpul, pindah tab).
 - **Pelanggaran:** hanya pindah tab. PrintScreen dan keluar layar penuh bukan pelanggaran.
 - **Acak soal:** hanya di dalam kelompok tipe soal yang sama.
@@ -160,43 +160,35 @@ Dijawab 5 Desember 2026.
 4. **Pemisahan akun:** rekomendasi **satu database, file skema terpisah.** Alasannya:
    - Siswa dan guru berelasi langsung dengan peserta sesi, jawaban, paket soal, dan penugasan. Database terpisah memutus *foreign key* itu, sehingga integritas data (misalnya siswa yang dihapus padahal masih punya nilai) harus dijaga manual di kode.
    - Query yang menggabungkan akun dan data ujian (pantau, rekap, Excel) tidak bisa lagi memakai satu query.
-   - Satu database berarti satu backup dan satu tempat mengatur akses, baik di Supabase maupun di server lokal.
+   - Satu database berarti satu backup dan satu tempat mengatur akses, baik di Supabase maupun di PostgreSQL di VPS.
    - Kebutuhan "mudah dimodifikasi" sudah terpenuhi dengan file `prisma/schema/akun.prisma` tersendiri. Bila nanti perlu pemisahan lebih tegas di dalam database, model akun bisa dipindah ke schema PostgreSQL `akun` di database yang sama.
 5. **Zoom:** tombol perbesar/perkecil di sudut atas layar ujian, ditambah sakelar mode gelap/terang. Dipegang Jo (#3).
 6. **Pengawas:** guru yang ditugaskan. Dipegang Gusti (#11), dengan penugasan dari admin oleh Raka (#12).
+7. **Server (7 Desember 2026):** tim sepakat memakai **VPS** yang diakses lewat internet, bukan jaringan lokal sekolah. Rinciannya di [Server: VPS](#server-vps).
 
-## Pilihan server: internet atau jaringan lokal
+## Server: VPS
 
-Belum diputuskan. Keputusan ini menentukan tugas Raka #1, #7, dan #13, jadi sebaiknya diambil sebelum Raka mulai.
+Diputuskan 7 Desember 2026: aplikasi berjalan di **VPS** dan diakses siswa, guru, dan admin lewat internet. Opsi server di jaringan lokal sekolah (LAN) tidak dipakai.
 
-Catatan istilah: "localhost" berarti satu komputer yang sama. Yang dimaksud di sini adalah **jaringan lokal (LAN)**: satu server di sekolah, dan HP siswa tersambung lewat Wi-Fi sekolah tanpa internet.
+**Yang menjadi lebih mudah**
+- **HTTPS:** domain ujian (misalnya `ujian.<domain-sekolah>`) dengan sertifikat Let's Encrypt otomatis lewat reverse proxy. HP siswa tidak perlu dipasangi root CA, dan Wake Lock langsung jalan (Raka #7).
+- **Akses dari mana saja:** guru bisa menyusun soal dan mengoreksi dari rumah.
+- **Penjadwal:** satu VPS berarti satu proses aplikasi, jadi asumsi "satu proses server" tetap terpenuhi (Raka #4 tidak mendesak).
+- **Penyimpanan file:** folder di VPS sudah cukup, lewat modul penyimpanan di Raka #1.
 
-| | A. Cloud (Supabase + hosting) | B. Sepenuhnya jaringan lokal | C. Campuran |
-|---|---|---|---|
-| Database | Supabase | PostgreSQL di server sekolah | Lokal saat ujian, salinan ke cloud setelahnya |
-| Saat ujian butuh internet | Ya | Tidak | Tidak |
-| Guru menyusun soal dari rumah | Bisa | Tidak bisa, kecuali lewat VPN | Bisa, bila soal disusun di cloud lalu dikirim ke server lokal |
-| Risiko utama | Internet sekolah putus atau lambat saat ratusan siswa ujian serentak | Server sekolah rusak atau mati listrik; Wi-Fi sekolah tidak kuat | Sinkronisasi dua arah rumit dan rawan konflik data |
-| Backup | Bawaan Supabase (cek paketnya) | Dibuat sendiri, salinan harus dibawa keluar server | Cloud menjadi backup |
-| Supabase dipakai? | Ya | **Tidak.** Supabase versi cloud butuh internet. Supabase bisa dipasang sendiri di server (self-host lewat Docker), tetapi terdiri dari banyak layanan dan berat untuk satu server sekolah. PostgreSQL biasa sudah cukup karena aplikasi ini hanya butuh database-nya | Ya, untuk sisi cloud |
-| Usaha pengembangan | Sedang | Paling kecil (mirip demo sekarang, hanya ganti SQLite ke PostgreSQL) | Paling besar |
+**Yang menjadi tanggung jawab tim**
+1. **Internet sekolah.** Semua siswa yang ujian serentak butuh koneksi stabil. Ukur kecepatan internet sekolah di jam ujian, dan siapkan rencana bila internet putus: antrean offline di HP menahan jawaban untuk gangguan singkat, sedangkan untuk putus lama admin memperpanjang waktu (Raka #10) atau menjadwalkan susulan.
+2. **Ukuran VPS dan uji beban.** Simulasikan jumlah maksimum siswa ujian serentak sebelum dipakai, lalu tentukan CPU/RAM. Pilih lokasi server terdekat (Jakarta atau Singapura).
+3. **Keamanan server.** Firewall hanya membuka port 80/443 (dan SSH), login SSH memakai kunci, pembaruan sistem rutin, dan port PostgreSQL tidak dibuka ke internet. Keamanan login aplikasi (Raka #16) menjadi lebih penting karena aplikasi terbuka ke publik.
+4. **Backup ke luar VPS** (Raka #13). Backup yang hanya ada di VPS yang sama ikut hilang bila VPS bermasalah.
+5. **Aturan "tanpa CDN" di `CLAUDE.md`** tidak lagi wajib secara teknis, tetapi tetap disarankan: aset yang dipasang lokal (font, editor rumus Gusti #3) membuat halaman ujian tidak bergantung pada layanan pihak ketiga.
 
-**Bila memilih B (jaringan lokal), kekhawatiran soal internet putus memang hilang, tetapi muncul kekhawatiran lain yang perlu dijawab:**
-
-1. **Kapasitas Wi-Fi.** Ini titik lemah terbesar, lebih dari server. Satu access point rumahan biasanya kewalahan dengan puluhan HP sekaligus. Hitung jumlah siswa per ruang dan siapkan access point yang memadai. Pastikan juga Wi-Fi tidak memakai *client isolation*, supaya HP bisa menjangkau server.
-2. **HTTPS di jaringan lokal.** Wake Lock (layar HP tetap menyala) hanya jalan lewat HTTPS. Cara demo (sertifikat mkcert) mengharuskan root CA dipasang di **setiap HP siswa**, dan itu tidak realistis untuk ratusan HP pribadi. Alternatif: domain sekolah sungguhan (misalnya `ujian.<domain-sekolah>`) yang diarahkan ke IP lokal server, dengan sertifikat Let's Encrypt lewat verifikasi DNS. HP tidak perlu dipasangi apa pun, tetapi pembaruan sertifikat tiap ±60 hari butuh internet sebentar.
-3. **Server sebagai satu-satunya titik gagal.** Siapkan UPS, cadangan server (atau minimal laptop cadangan dengan salinan database terbaru), dan prosedur pindah server di tengah hari ujian.
-4. **Backup ke luar server.** Salin database dan file unggahan ke penyimpanan lain setiap hari ujian selesai. Backup yang hanya ada di server yang sama ikut hilang bila server rusak.
-5. **Akses dari luar sekolah.** Guru tidak bisa menyusun soal atau mengoreksi dari rumah, kecuali ada VPN atau jalur akses lain.
-6. **Aturan "tanpa internet" di `CLAUDE.md` tetap berlaku**: tidak boleh ada CDN atau layanan eksternal, termasuk untuk editor rumus (Gusti #3).
-
-**Bila memilih A (cloud):** pertanyaannya adalah kecepatan dan kestabilan internet sekolah untuk semua siswa serentak, rencana bila internet putus di tengah ujian, dan region Supabase (pilih Singapura). Hal khusus Supabase yang wajib dikerjakan Raka:
-- Pakai URL **pooler** (Supavisor) untuk aplikasi dan URL **langsung** (`directUrl`) untuk migrasi.
+**Bila database memakai Supabase** (bukan PostgreSQL di VPS), hal yang wajib dikerjakan Raka:
+- Pakai URL **pooler** (Supavisor) untuk aplikasi dan URL **langsung** (`directUrl`) untuk migrasi. Pilih region Singapura.
 - Semua tabel di schema `public` otomatis terbuka lewat API REST Supabase. Aplikasi ini mengakses database lewat Prisma di server, jadi **aktifkan RLS tanpa policy** (atau cabut akses `anon`/`authenticated`) di semua tabel. Kalau tidak, data siswa dan kunci jawaban bisa dibaca dari luar.
-- File unggahan disimpan di **Supabase Storage** dengan bucket privat.
-- Cek fitur backup sesuai paket Supabase (frekuensi dan point-in-time recovery berbeda per paket).
+- File unggahan boleh tetap di folder VPS, atau di **Supabase Storage** dengan bucket privat.
 
-**Rekomendasi:** kalau internet sekolah belum terbukti stabil untuk semua siswa serentak, pilih **B** untuk ujian, karena paling dekat dengan demo yang sudah terbukti jalan dan paling sedikit perubahannya. Opsi C bisa dipertimbangkan nanti, setelah B stabil.
+**Rekomendasi:** PostgreSQL di VPS yang sama. Lebih sederhana, satu tempat backup, dan tidak perlu mengurus RLS Supabase.
 
 ## Ditunda
 
@@ -209,5 +201,5 @@ Catatan istilah: "localhost" berarti satu komputer yang sama. Yang dimaksud di s
 
 ## Pertanyaan tersisa
 
-1. **Internet atau jaringan lokal?** Lihat [Pilihan server](#pilihan-server-internet-atau-jaringan-lokal).
+1. **Database di VPS atau Supabase?** Lihat [Server: VPS](#server-vps). Perlu juga ditentukan penyedia VPS, domain, dan siapa yang mengelola server.
 2. **Jendela 15 menit foto hitungan** dihitung sejak siswa menekan Kumpulkan, atau sejak jam selesai sesi? Dokumen ini memakai "sejak siswa selesai".
