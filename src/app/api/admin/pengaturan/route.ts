@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     const a = await aksesAdmin();
     if (a.admin.peran !== 'UTAMA') throw new GalatApi(403, 'Hanya Admin Utama yang dapat mengubah pengaturan.');
     const b = await req.json();
-    const diubah: Record<string, unknown> = {};
+    const diubah: Record<string, number | boolean> = {};
 
     if (b.toleransiEditMenit !== undefined || b.toleransiKumpulMenit !== undefined) {
       const edit = Math.round(Number(b.toleransiEditMenit));

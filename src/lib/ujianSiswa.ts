@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { acakDeterministik } from './acak';
 import { siswaLogin } from './auth';
 import { prisma } from './db';
+import { daftarTeks } from './kolomJson';
 import { parseIsi } from './penilaian';
 import { getPengaturan } from './settings';
 import { batasEdit, batasKumpul, faseSesi } from './waktu';
@@ -74,7 +75,7 @@ export async function soalUntukSiswa(paketId: number, seed: number) {
       nomor: s.nomor,
       tipe: s.tipe,
       teks: s.teks,
-      gambar: JSON.parse(s.gambar) as string[],
+      gambar: daftarTeks(s.gambar),
       hitungan: s.hitungan,
       opsi: s.tipe === 'PG' || s.tipe === 'PGK' ? acakDeterministik(opsi, seed, s.id) : opsi,
     };

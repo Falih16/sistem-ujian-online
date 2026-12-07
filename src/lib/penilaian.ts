@@ -1,4 +1,5 @@
 // Skor saran (NILAI-03, NILAI-04).
+import type { Prisma } from '@prisma/client';
 
 export type SoalNilai = {
   id: number;
@@ -8,13 +9,9 @@ export type SoalNilai = {
   opsi: { id: number; benar: boolean }[];
 };
 
-export function parseIsi(isi: string | null | undefined): unknown {
-  if (isi == null) return null;
-  try {
-    return JSON.parse(isi);
-  } catch {
-    return null;
-  }
+/** Jawaban dari kolom Json sudah berupa nilai JS; null atau kosong dibaca sebagai tidak dijawab. */
+export function parseIsi(isi: Prisma.JsonValue | undefined): unknown {
+  return isi ?? null;
 }
 
 export function sudahDijawab(tipe: string, isi: unknown) {

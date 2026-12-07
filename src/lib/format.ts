@@ -41,6 +41,11 @@ export function isoTanggalWIB(d: Date) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
 }
 
+/** Tahun kalender di WIB (mis. untuk teks hak cipta), tidak bergantung zona proses. */
+export function tahunWIB(d: Date) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric' }).format(d);
+}
+
 export function durasi(detik: number) {
   const s = Math.max(0, Math.round(detik));
   const m = Math.floor(s / 60);

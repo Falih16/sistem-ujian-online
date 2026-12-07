@@ -35,7 +35,7 @@ export function FormPengaturan({ edit, kumpul, gantiPasswordAktif }: { edit: num
     <div className="max-w-xl space-y-4">
       <div className="kartu p-5">
         <h2 className="font-bold">Toleransi waktu setelah jam selesai</h2>
-        <p className="mt-1 text-sm text-slate-600">Nilai produksi: edit 1 menit, kumpul 15 menit. Untuk demo, toleransi kumpul boleh dipendekkan (mis. 3 menit) dan disampaikan terbuka kepada audiens.</p>
+        <p className="mt-1 text-sm text-slate-600">Nilai yang dianjurkan: edit 1 menit, kumpul 15 menit.</p>
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div>
             <label className="label">Toleransi edit (menit)</label>

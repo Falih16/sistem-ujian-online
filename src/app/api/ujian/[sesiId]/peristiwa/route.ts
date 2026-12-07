@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { catatLog, konteksDari } from '@/lib/log';
@@ -22,7 +23,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ sesiId:
     const k = await konteksUjian(Number(sesiId));
     const body = await req.json().catch(() => ({}));
     const kode = String(body.kode ?? '');
-    const data = (body.data && typeof body.data === 'object' ? body.data : {}) as Record<string, unknown>;
+    // Body dari klien sudah berupa JSON hasil req.json(), jadi objeknya valid sebagai kolom Json.
+    const data = (body.data && typeof body.data === 'object' ? body.data : {}) as Prisma.InputJsonObject;
     if (!DIIZINKAN.has(kode)) return NextResponse.json({ pesan: 'Peristiwa tidak dikenal' }, { status: 400 });
     if (!k.peserta.jamMasuk || k.peserta.jamKumpul) return NextResponse.json({ ok: true, pelanggaran: k.peserta.pelanggaran });
 

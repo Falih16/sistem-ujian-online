@@ -8,6 +8,7 @@ Tempat dokumen rujukan proyek. Kode kebutuhan di komentar kode (`AUTH-06`, `UJI-
 | `MVP-Demo.md` | Cakupan demo 28 Nov 2026 dan skenario segmen 1–8 | Belum ada |
 | `ROADMAP-VERSI-FULL.md` | Fitur yang perlu ditambah, dioptimalkan, dan dikurangi untuk versi full (pasca-demo) | Ada (5 Des 2026) |
 | `PEMBAGIAN-TUGAS.md` | Pembagian tugas versi full per orang (Jo, Gusti, Raka), keputusan pemilik proyek, rencana server VPS | Ada (7 Des 2026) |
+| `DEPLOY-VPS.md` | Pemasangan dari VPS kosong (Ubuntu 24.04, PostgreSQL 17, Caddy, systemd) dan cara memperbarui aplikasi | Ada |
 | `arsip/demo-2026-11.md` | Catatan persiapan demo 28 Nov 2026 (mkcert, firewall WSL, checklist). Tidak dipelihara lagi | Arsip |
 
 Kalau formatnya PDF atau DOCX, simpan file aslinya di sini. Lebih baik lagi kalau ada versi Markdown juga, supaya agen bisa mencari kode kebutuhan dengan `grep`.

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { FormKoreksi } from '@/components/guru/FormKoreksi';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { daftarTeks, poinEsaiDariJson } from '@/lib/kolomJson';
 import { cekBenar, parseIsi } from '@/lib/penilaian';
 import { rekapKelas } from '@/lib/rekap';
 
@@ -52,7 +53,7 @@ export default async function Koreksi({
             tipe: s.tipe,
             teks: s.teks,
             bobot: s.bobot,
-            gambar: JSON.parse(s.gambar) as string[],
+            gambar: daftarTeks(s.gambar),
             hitungan: s.hitungan,
             pedoman: s.pedoman,
             opsi: s.opsi.map((o) => ({ id: o.id, teks: o.teks, benar: o.benar })),
@@ -60,7 +61,7 @@ export default async function Koreksi({
             benar: cekBenar(s, isi),
           };
         })}
-        poinEsaiAwal={JSON.parse(p.nilai?.poinEsai ?? '{}')}
+        poinEsaiAwal={poinEsaiDariJson(p.nilai?.poinEsai)}
         nilaiAkhirAwal={p.nilai?.nilaiAkhir ?? null}
         catatanAwal={p.nilai?.catatan ?? ''}
         sebelumnya={href(urut[i - 1])}

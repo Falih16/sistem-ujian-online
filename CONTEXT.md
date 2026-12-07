@@ -11,14 +11,16 @@ Catatan kerja yang hidup untuk melanjutkan proyek antar sesi Claude Code dan ant
 _Terakhir diperbarui: 2026-12-07_
 
 **Git**
-- Branch aktif `god-is-good` di `158e1e1`, melacak `upstream/god-is-good`. Branch ini memuat fitur guru pengawas + berita acara serta `docs/PEMBAGIAN-TUGAS.md`.
+- Branch aktif `god-is-good` di `56daeeb` (commit dokumen agen oleh Raka), melacak `upstream/god-is-good`. Branch ini memuat fitur guru pengawas + berita acara serta `docs/PEMBAGIAN-TUGAS.md`.
+- **Ada perubahan besar yang belum di-commit**: hasil fondasi Raka #1–#8 dan #19 dari subagen (lihat log 7 Des, sesi kedua). Pengguna memilih tanpa commit, dan ditinjau dulu sebelum di-commit.
 - `upstream/main` di `477091a` (roadmap versi full). `main` lokal di `a3cbee7` dan melacak `origin/main`, bukan `upstream/main`.
 - Tag `v0.9.1` yang disebut `PEMBAGIAN-TUGAS.md` belum ada di lokal maupun upstream. Yang ada hanya `v1.1-demo` (`09e164a`).
 - Branch `kolaborasi-natan` hanya ada di `origin`, tidak ada branch lokalnya.
 
 **Lingkungan lokal (laptop WSL)**
-- `data/ujian.db`, `.env`, dan build `.next/` masih dari 26 Nov, sebelum skema `PengawasSesi` dan `BeritaAcara` masuk. Sebelum menjalankan aplikasi di branch ini: matikan server, jalankan `npm run demo:reset`, lalu `npm run build` bila memakai `start:https`.
-- `/cek` belum dijalankan di branch `god-is-good`.
+- Kode sekarang memakai PostgreSQL, tetapi **belum pernah diuji dengan database sungguhan**. Docker Desktop ada di Windows, tetapi integrasi WSL belum aktif (Settings → Resources → WSL integration → Ubuntu-26.04).
+- `.env` lokal masih `DATABASE_URL="file:../data/ujian.db"` (SQLite) dan belum diubah. Pengguna belum menjawab apakah Claude boleh mengubahnya. Selama itu, perintah dijalankan dengan `DATABASE_URL="postgresql://ujian:ujian@localhost:5432/ujian?schema=public"` secara inline.
+- `data/ujian.db*` dan `.next/` adalah sisa demo 26 Nov dan tidak dipakai lagi.
 
 ## Status per bagian
 
@@ -30,13 +32,13 @@ Dianalisis 7 Des 2026 dari kode di branch `god-is-good`.
 
 | # | Tugas | Status |
 |---|---|---|
-| 1–2 | PostgreSQL + migrasi, skema banyak file | Belum |
-| 3 | Transaksi penutupan sesi | Belum |
-| 4 | Penjadwal terpisah / dikunci | Belum (tidak mendesak selama satu VPS, satu proses) |
-| 5 | WIB | Sebagian: input form sesi `+07:00`, tampilan `Asia/Jakarta`. `TZ` server, `timestamptz`, dan Excel belum |
-| 6 | Hapus jalur demo | Belum |
-| 7 | Reverse proxy + Let's Encrypt | Belum |
-| 8 | CI | Belum (tidak ada `.github/`) |
+| 1–2 | PostgreSQL + migrasi, skema banyak file | Kode selesai dan ditinjau (`prisma/schema/`, migrasi awal, `docker-compose.yml`, `src/lib/kolomJson.ts`). Kolom untuk fitur #9–#17 sudah ada di skema. Migrasi dan seed belum diuji di DB |
+| 3 | Transaksi penutupan sesi | Kode selesai dan ditinjau (`tutupSesi`, `kumpulkanPeserta` di `src/lib/penutupan.ts`; kumpul siswa dan paksa kumpul bersyarat). Balapan nyata belum diuji di DB |
+| 4 | Penjadwal terpisah | Kode selesai dan ditinjau (`scripts/penjadwal.ts`, `PENJADWAL_TERPISAH`, detak di `StatusLayanan`) |
+| 5 | WIB | Selesai dan ditinjau (zona eksplisit, `TZ=Asia/Jakarta` di script, `tests/waktuWib.test.ts`) |
+| 6 | Hapus jalur demo | **Dikerjakan subagen yang dihentikan, belum ditinjau**: `dev:reset`/`seed:dev` + penjaga produksi (`scripts/reset-dev.ts`, `scripts/penjaga-dev.ts`), `scripts/setup-produksi.ts` (`npm run setup`), README ditulis ulang |
+| 7 | Reverse proxy + Let's Encrypt | **Belum ditinjau**: `deploy/Caddyfile`, `deploy/systemd/`, `docs/DEPLOY-VPS.md`; `scripts/https-server.ts` dihapus |
+| 8 | CI | **Belum ditinjau**: `.github/workflows/`. Kerangka test integrasi belum dibuat |
 | 9 | Data master (CRUD, import Excel) | Belum (halaman hanya-lihat) |
 | 10 | Atur jam / perpanjang waktu | Belum |
 | 11 | Edit/hapus sesi, jadwal massal | Belum (`api/admin/sesi` hanya `POST`) |
@@ -46,13 +48,13 @@ Dianalisis 7 Des 2026 dari kode di branch `god-is-good`.
 | 16 | Keamanan login | Belum (hanya captcha, cookie tanpa `secure`) |
 | 17 | Pantau lebih ringan | Belum |
 | 18 | Log admin mengikuti log minimal | Belum |
-| 19 | Hapus teks "demo" | Belum (`admin/(app)/data/page.tsx`, `FormPengaturan.tsx`, `LoginShell.tsx`, `app/layout.tsx`, `README.md`) |
+| 19 | Hapus teks "demo" | **Belum ditinjau**: teks di `data/page.tsx`, `FormPengaturan.tsx`, `LoginShell.tsx`, `app/layout.tsx` sudah diganti oleh subagen yang dihentikan |
 | 20 | Test hak akses admin, penutupan sesi | Belum |
 
 Temuan terbuka di kode admin:
 1. `ATUR_PENGAWAS` tidak memeriksa status berita acara (`src/app/api/admin/sesi/[id]/aksi/route.ts`). Cetakan berita acara membaca daftar pengawas secara langsung (`src/lib/pengawas.ts`), jadi berita acara yang sudah Final bisa berubah nama pengawasnya.
 2. `POST /api/admin/sesi` menerima jam mulai di masa lalu. Penjadwal langsung menutup sesi itu dan menandai semua siswa `TIDAK_HADIR`, padahal belum ada edit/hapus sesi.
-3. Paksa kumpul semua dan `tutupSesi()` meng-update peserta satu per satu tanpa syarat `jamKumpul: null` dan tanpa transaksi, sehingga kumpul `MANUAL` yang terjadi bersamaan bisa tertimpa. Dikerjakan bersama tugas #3.
+3. ~~Paksa kumpul semua dan `tutupSesi()` menimpa kumpul `MANUAL`.~~ Sudah diperbaiki bersama tugas #3, tetapi belum diuji di DB.
 4. `kelasIds` yang tidak ada dan tanggal mustahil (mis. `2026-02-31`) lolos validasi di `POST /api/admin/sesi`, lalu gagal sebagai galat 500.
 5. Reset password tidak menonaktifkan `SesiLogin` yang masih aktif.
 6. Sesi yang mencakup kelas lintas grup memberi Admin Grup akses ke seluruh pesertanya (`aksesSesiAdmin()` memakai `.some()`).
@@ -108,6 +110,21 @@ Keputusan pemilik proyek lengkapnya ada di `docs/PEMBAGIAN-TUGAS.md`. Ringkasnya
 ## Log sesi
 
 Entri terbaru di atas. Isi setiap entri: apa yang dikerjakan, apa yang belum selesai, dan langkah berikutnya.
+
+### 2026-12-07 (sesi kedua): Fondasi Raka lewat subagen (dihentikan pengguna)
+
+- **Cara kerja yang dipilih pengguna:** subagen Haiku effort xhigh, berurutan, langsung di working tree tanpa commit. Fondasi dulu, lalu ditinjau sebelum masuk ke fitur.
+- **Dikerjakan:**
+  - Subagen 1 (#1–#2) dan subagen 2 (#3–#5) selesai. Claude meninjau kodenya dan menjalankan ulang verifikasi: `prisma validate`, typecheck, test 17/17 (dengan `TZ=UTC` maupun `TZ=Asia/Jakarta`), dan build semuanya lolos.
+  - Claude mengembalikan baris `data/*.db*` di `.gitignore` yang sempat terhapus.
+- **Belum selesai:**
+  - Subagen 3 (#6, #7, #8, #19) dihentikan atas permintaan pengguna saat hampir selesai. Typecheck lolos, tetapi `npm test`, build, dan tinjauan kode belum dilakukan. Ada file tambahan di luar instruksi: `scripts/penjaga-dev.ts`.
+  - Belum ada uji dengan PostgreSQL sungguhan (menunggu Docker untuk WSL).
+- **Berikutnya:**
+  1. Tinjau hasil subagen 3, lalu jalankan `/cek` (dengan `DATABASE_URL` PostgreSQL inline).
+  2. Setelah Docker aktif: `npm run db:up`, `npm run db:deploy`, `npm run dev:reset`, lalu uji login, ujian, penjadwal, dan Excel.
+  3. Pengguna meninjau dan meng-commit fondasi. Sepakati dulu branch-nya (lihat Pertanyaan terbuka).
+  4. Baru setelah itu masuk ke fitur: data master, atur waktu, edit/hapus sesi, pengawas, backup, kesehatan, keamanan login, dan Pantau ringan.
 
 ### 2026-12-07: Analisis bagian admin & penyusunan ulang dokumen agen (Raka)
 

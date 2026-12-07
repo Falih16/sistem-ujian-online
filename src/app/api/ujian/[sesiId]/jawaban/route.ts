@@ -1,4 +1,6 @@
+import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
+import type { IsiJawaban } from '@/components/ujian/tipe';
 import { prisma } from '@/lib/db';
 import { catatLog, konteksDari } from '@/lib/log';
 import { GalatUjian, jawabGalat, konteksUjian } from '@/lib/ujianSiswa';
@@ -6,7 +8,7 @@ import { bolehUbahJawaban } from '@/lib/waktu';
 
 type Item = { soalId: number; isi: unknown; ragu?: boolean };
 
-function isiValid(tipe: string, isi: unknown, opsiIds: Set<number>) {
+function isiValid(tipe: string, isi: unknown, opsiIds: Set<number>): isi is IsiJawaban {
   if (isi === null) return true;
   if (tipe === 'ESAI') return typeof isi === 'string' && isi.length <= 10_000;
   if (tipe === 'PGK') return Array.isArray(isi) && isi.every((v) => typeof v === 'number' && opsiIds.has(v));
@@ -60,15 +62,17 @@ export async function PUT(req: Request, { params }: { params: Promise<{ sesiId: 
         continue;
       }
       if (!isiValid(soal.tipe, it.isi, new Set(soal.opsi.map((o) => o.id)))) continue;
+      // Isi kosong disimpan sebagai JSON null, bukan SQL NULL, agar kolom isi selalu terisi.
+      const isiDb = it.isi ?? Prisma.JsonNull;
       const isiStr = JSON.stringify(it.isi ?? null);
       const lama = await prisma.jawaban.findUnique({ where: { pesertaId_soalId: { pesertaId: k.peserta.id, soalId: soal.id } } });
       await prisma.jawaban.upsert({
         where: { pesertaId_soalId: { pesertaId: k.peserta.id, soalId: soal.id } },
-        create: { pesertaId: k.peserta.id, soalId: soal.id, isi: isiStr, ragu: !!it.ragu },
-        update: { isi: isiStr, ragu: !!it.ragu },
+        create: { pesertaId: k.peserta.id, soalId: soal.id, isi: isiDb, ragu: !!it.ragu },
+        update: { isi: isiDb, ragu: !!it.ragu },
       });
       // Tanda ragu tidak dicatat di log (UJI-07); hanya perubahan isi jawaban.
-      if (lama ? lama.isi !== isiStr : it.isi != null) {
+      if (lama ? JSON.stringify(lama.isi) !== isiStr : it.isi != null) {
         await catatLog({ ...aktor, kode: 'JAWABAN_DISIMPAN', data: { nomor: soal.nomor, isi: it.isi } });
       }
       disimpan.push(soal.id);

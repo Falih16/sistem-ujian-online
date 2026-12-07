@@ -23,24 +23,31 @@ Saat mengerjakan satu bagian, jangan membaca utuh direktori bagian lain. Cari de
 ```bash
 npm install
 cp .env.example .env                      # wajib sekali; .env tidak di-commit
-npm run demo:reset                        # hapus data/ujian.db, prisma db push, seed. Jadwal relatif ke "sekarang"
-npm run demo:reset -- --mulai 09:00       # jadwal relatif ke jam tertentu (WIB, hari ini)
+npm run dev:reset                         # khusus pengembangan: hapus seluruh data, migrasi ulang, lalu isi data contoh (ditolak di produksi)
+npm run dev:reset -- --mulai 09:00        # jadwal contoh relatif ke jam tertentu (WIB, hari ini)
+npm run seed:dev                          # hanya isi data contoh (khusus pengembangan, DB harus kosong)
+npm run setup -- --username <u> --nama "<nama>"   # produksi: Admin Utama pertama + Pengaturan awal (password dari SETUP_ADMIN_PASSWORD atau prompt)
 npm run dev                               # http://0.0.0.0:3000, bisa dibuka dari perangkat lain di LAN
+npm run dev:https                         # dev dengan HTTPS, untuk menguji Wake Lock di HP
+npm run penjadwal                         # penjadwal sebagai proses terpisah (produksi: PENJADWAL_TERPISAH=1, hanya satu instance)
 npm run typecheck                         # tsc --noEmit
 npm test                                  # vitest run (semua test di tests/)
 npx vitest run tests/aturan.test.ts -t "PGK"   # satu test berdasarkan nama
-npm run build && npm run start:https      # HTTPS lokal :3443, butuh certs/cert.pem & certs/key.pem (mkcert)
-npm run db:push                           # terapkan perubahan prisma/schema.prisma (juga menjalankan prisma generate)
+npm run build                             # next build (produksi lewat reverse proxy, lihat docs/DEPLOY-VPS.md)
+npm run db:up                             # PostgreSQL lokal lewat docker compose (port 5432)
+npm run db:migrate                        # buat dan terapkan migrasi Prisma (juga menjalankan prisma generate)
+npm run db:deploy                         # terapkan migrasi yang sudah ada, tanpa membuat migrasi baru
+npm run db:generate                       # generate ulang client Prisma
 ```
 
 - Tidak ada ESLint maupun Prettier. Pemeriksaan otomatisnya hanya `typecheck`, `test`, dan `build` (jalankan ketiganya lewat `/cek`). Ikuti gaya yang ada: kutip tunggal, titik koma, indentasi 2 spasi, baris panjang (~150 kolom) diperbolehkan.
-- `demo:reset`, `prisma/seed.ts`, dan `start:https` adalah peninggalan demo. Semuanya akan dijadikan khusus pengembangan atau diganti (Raka #6 dan #7). Sampai saat itu, perintah di atas masih cara menjalankan aplikasi di lokal.
-- Matikan server sebelum `demo:reset`, karena perintah itu menghapus file SQLite yang sedang dibuka. Semua data di DB ikut hilang.
-- Belum ada migrasi Prisma. Skema diterapkan dengan `db push` ke SQLite. `demo:reset` memakai `--skip-generate`, jadi setelah mengubah skema jalankan `npm run db:push` atau `npx prisma generate` agar tipe client ikut diperbarui. Bagian ini berubah setelah pindah ke PostgreSQL (Raka #1).
+- `dev:reset` dan `seed:dev` khusus pengembangan lokal. Keduanya menolak berjalan bila `NODE_ENV=production` atau host di `DATABASE_URL` bukan `localhost`, `127.0.0.1`, atau `db` (penjagaannya di `scripts/penjaga-dev.ts`, dan argumen `--paksa` melewatinya). `npm run setup` adalah satu-satunya jalur membuat Admin Utama di produksi, dan tidak mengubah apa pun bila Admin Utama sudah ada.
+- Matikan server sebelum `dev:reset`, karena perintah itu menghapus dan membuat ulang database (koneksi yang masih terbuka membuatnya gagal). Semua data di DB ikut hilang.
+- Migrasi Prisma ada di `prisma/schema/migrations/`. Jangan mengubah migrasi yang sudah dipakai, buat migrasi baru dengan `npm run db:migrate`. `dev:reset` memakai `--skip-generate`, jadi setelah mengubah skema pastikan `npm run db:generate` (atau `db:migrate`) dijalankan agar tipe client ikut diperbarui.
 
 ## Arsitektur
 
-Next.js 15 App Router + Prisma (SQLite, mode WAL) + Tailwind 3. Semua identifier, pesan, dan komentar memakai Bahasa Indonesia. Pertahankan konvensi ini. Komentar seperti `AUTH-06`, `UJI-09`, `WAKTU-02`, `SOAL-10`, `NILAI-05` merujuk ke kode kebutuhan di PRD Sistem Ujian Online v1.0 (lihat `docs/`). Saat menambah atau mengubah aturan, cantumkan kodenya.
+Next.js 15 App Router + Prisma (PostgreSQL, migrasi Prisma) + Tailwind 3. Semua identifier, pesan, dan komentar memakai Bahasa Indonesia. Pertahankan konvensi ini. Komentar seperti `AUTH-06`, `UJI-09`, `WAKTU-02`, `SOAL-10`, `NILAI-05` merujuk ke kode kebutuhan di PRD Sistem Ujian Online v1.0 (lihat `docs/`). Saat menambah atau mengubah aturan, cantumkan kodenya.
 
 ### Pola halaman & API
 
@@ -64,9 +71,9 @@ Next.js 15 App Router + Prisma (SQLite, mode WAL) + Tailwind 3. Semua identifier
 
 - `src/lib/waktu.ts` menentukan fase sesi dari jam server: `BELUM_MULAI → BERLANGSUNG → TOLERANSI_EDIT → TOLERANSI_KUMPUL → DITUTUP`. `bolehUbahJawaban()` dan `bolehKumpul()` adalah satu-satunya sumber keputusan, dan setiap route wajib memeriksanya di server.
 - `konteksUjian()` menghitung `Langkah` siswa (`BELUM_MULAI | TOKEN | KONFIRMASI | KERJAKAN | SELESAI | TERTUTUP | BELUM_FINAL`). Halaman ujian (`AlurUjian` → `LayarUjian`) hanya menampilkan langkah yang dikirim server.
-- Penjadwal: `src/instrumentation.ts` memanggil `mulaiPenjadwal()` (`src/lib/penutupan.ts`), yang menjalankan `sapuSesi()` setiap 5 detik di runtime Node. Penjadwal ini memaksa kumpul (`OTOMATIS`), menandai `TIDAK_HADIR`, dan menutup sesi setelah batas kumpul. Penjadwal dijaga lewat `globalThis` agar tidak terduplikasi saat HMR, dan diasumsikan hanya ada **satu proses server**.
-- Toleransi disimpan di tabel `Pengaturan` (`getPengaturan()` di `src/lib/settings.ts`). `TOLERANSI_*_MENIT` di `.env` **hanya dibaca oleh seed**. Mengubah `.env` baru berpengaruh setelah `demo:reset`, atau ubah lewat menu Pengaturan Admin Utama.
-- Input jam di form sesi ditafsirkan sebagai WIB (`+07:00` di `src/app/api/admin/sesi/route.ts`), dan tampilan memakai zona `Asia/Jakarta` (`src/lib/format.ts`).
+- Penjadwal: `src/lib/penutupan.ts` menjalankan `putaranPenjadwal()` setiap 5 detik (`INTERVAL_SAPU_MS`). Ada dua cara jalan. Di dalam aplikasi (dev): `src/instrumentation.ts` memanggil `mulaiPenjadwal()`, selama `PENJADWAL_TERPISAH` bukan `1`. Sebagai proses terpisah (produksi/VPS): isi `PENJADWAL_TERPISAH=1` lalu jalankan `npm run penjadwal` (`scripts/penjadwal.ts`). Penjadwal memaksa kumpul (`OTOMATIS`), menandai `TIDAK_HADIR`, dan menutup sesi setelah batas kumpul (WAKTU-03, ABS-04). `sapuSesi()` hanya mengambil sesi yang sudah lewat batas kumpul. `tutupSesi()` berjalan dalam satu transaksi dan aman bila dijalankan ganda atau bersamaan, karena setiap update memakai syarat status di WHERE. Setiap putaran yang berhasil mencatat detak di `StatusLayanan` (`nama: 'penjadwal'`, dipakai halaman kesehatan sistem, tugas #14). Penjaga `globalThis` mencegah duplikasi saat HMR, dan penjaga `berjalan` mencegah putaran tumpang tindih dalam satu proses.
+- Toleransi disimpan di tabel `Pengaturan` (`getPengaturan()` di `src/lib/settings.ts`). Nilai toleransi tidak lagi dibaca dari `.env`. Atur lewat menu Pengaturan Admin Utama. Nilai awalnya diisi `npm run setup` (produksi) atau seed (pengembangan).
+- Waktu selalu WIB, tidak bergantung zona proses server (VPS sering UTC). Setiap tampilan jam atau tanggal memakai `timeZone: 'Asia/Jakarta'` lewat helper di `src/lib/format.ts` (termasuk `tahunWIB()`). Input jam dari form ditafsirkan dengan offset `+07:00` (`src/app/api/admin/sesi/route.ts`, `prisma/seed.ts`). Sel waktu di Excel (`src/lib/excel.ts`) berupa teks hasil helper WIB, bukan objek `Date` mentah. Script `dev`, `start`, `start:https`, dan `penjadwal` di `package.json` juga memakai `TZ=Asia/Jakarta` sebagai pengaman tambahan, tetapi kode tidak boleh bergantung padanya.
 
 ### Klien ujian
 
@@ -75,9 +82,9 @@ Next.js 15 App Router + Prisma (SQLite, mode WAL) + Tailwind 3. Semua identifier
 - Endpoint siswa ada di `src/app/api/ujian/[sesiId]/`: `GET` (state), `token`, `mulai`, `jawaban` (PUT, satu item atau `{items: [...]}` dari antrean offline), `peristiwa`, `detak`, `kumpul`.
 - Kunci jawaban tidak pernah dikirim ke perangkat siswa (`soalUntukSiswa()`). Opsi PG/PGK diacak secara deterministik dengan `acakDeterministik(opsi, peserta.seed, soal.id)`, sehingga urutannya tetap sama setelah reload.
 
-### Model data (`prisma/schema.prisma`)
+### Model data (`prisma/schema/`)
 
-- SQLite tidak punya enum atau tipe Json. Status disimpan sebagai `String`, dengan daftar nilainya di komentar skema (mis. `kehadiran: BELUM | HADIR | TERLAMBAT | TIDAK_HADIR`). Kolom JSON disimpan sebagai string: `Soal.gambar`, `Jawaban.isi` (opsiId, array opsiId, atau teks esai), `Nilai.poinEsai`, `LogAktivitas.data`, `BeritaAcara.rekap`. Baca `Jawaban.isi` dengan `parseIsi()` dan `BeritaAcara.rekap` dengan `parseRekap()`.
+- Skema dipecah per topik di `prisma/schema/`: `schema.prisma` (generator dan datasource), `akun.prisma` (Siswa, Guru, Admin, AdminGrup, SesiLogin, Captcha, PercobaanLogin), `master.prisma` (Pengaturan, GrupKelas, Kelas, Mapel, Penugasan, StatusLayanan), `soal.prisma` (PaketSoal, Soal, Opsi), `ujian.prisma` (SesiUjian, SesiKelas, PengawasSesi, BeritaAcara, PesertaSesi, Jawaban, Nilai), dan `log.prisma` (LogAktivitas). Status memakai enum PostgreSQL (mis. `Kehadiran`, `TipeSoal`). Kolom JSON memakai tipe `Json`: `Soal.gambar`, `Jawaban.isi` (opsiId, array opsiId, teks esai, atau null), `Nilai.poinEsai`, `LogAktivitas.data`, `BeritaAcara.rekap`. Nilai JSON dibaca langsung tanpa `JSON.parse`, lewat `objekJson()`, `daftarTeks()`, dan `poinEsaiDariJson()` (`src/lib/kolomJson.ts`). Baca `Jawaban.isi` dengan `parseIsi()` dan `BeritaAcara.rekap` dengan `parseRekap()`.
 - `PesertaSesi` adalah pusat ujian per siswa: kehadiran, jam masuk/kumpul, `seed` pengacakan, jumlah pelanggaran, dan status sirine.
 - Paket soal: `DRAF` → `FINAL`. Soal hanya bisa diubah saat Draf (409 bila Final), dan paket terkunci permanen setelah sesi pertama yang memakainya dimulai (`paketTerkunci()`). Validasi sebelum finalisasi ada di `validasiPaket()` (`src/lib/paket.ts`).
 - Pengawas: `PengawasSesi` (guru ↔ sesi, diatur admin). `BeritaAcara` satu per sesi, `DRAF` → `FINAL`. Finalisasi hanya setelah sesi ditutup, lalu terkunci (`alasanTolakFinal()` di `src/lib/beritaAcara.ts`).
