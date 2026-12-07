@@ -34,6 +34,9 @@ model SesiUjian {
   // Ruang ujian yang ditetapkan admin (tugas #12).
   ruang               String?
   ditutupAt           DateTime?      @db.Timestamptz(3)
+  // Durasi jendela unggah foto hitungan setelah jam selesai, dalam menit (Jo #2). Null = default di Pengaturan.
+  // Bisa diubah per sesi oleh admin dan pengawas. Konsep Jo 8 Des 2026, menunggu tinjauan Raka.
+  durasiUnggahMenit   Int?
   sesiIndukId         Int?
   createdAt           DateTime       @default(now()) @db.Timestamptz(3)
   paket               PaketSoal      @relation(fields: [paketId], references: [id])
@@ -79,31 +82,38 @@ model BeritaAcara {
 }
 
 model PesertaSesi {
-  id                Int         @id @default(autoincrement())
-  sesiId            Int
-  siswaId           Int
-  kehadiran         Kehadiran   @default(BELUM)
-  jamMasuk          DateTime?   @db.Timestamptz(3)
-  jamKumpul         DateTime?   @db.Timestamptz(3)
-  caraKumpul        CaraKumpul?
-  seed              Int
-  pelanggaran       Int         @default(0)
-  durasiKeluarDetik Int         @default(0)
-  sirine            Boolean     @default(false)
-  sedangKeluarSejak DateTime?   @db.Timestamptz(3)
-  tokenLoginId      String? // id SesiLogin saat token terakhir dimasukkan dengan benar
-  lastSeen          DateTime?   @db.Timestamptz(3)
-  perangkat         String?
+  id                  Int                @id @default(autoincrement())
+  sesiId              Int
+  siswaId             Int
+  kehadiran           Kehadiran          @default(BELUM)
+  jamMasuk            DateTime?          @db.Timestamptz(3)
+  jamKumpul           DateTime?          @db.Timestamptz(3)
+  caraKumpul          CaraKumpul?
+  seed                Int
+  pelanggaran         Int                @default(0)
+  durasiKeluarDetik   Int                @default(0)
+  sirine              Boolean            @default(false)
+  sedangKeluarSejak   DateTime?          @db.Timestamptz(3)
+  tokenLoginId        String? // id SesiLogin saat token terakhir dimasukkan dengan benar
+  lastSeen            DateTime?          @db.Timestamptz(3)
+  perangkat           String?
   // Perpanjangan waktu untuk siswa ini, dalam menit (tugas #10).
-  tambahanMenit     Int         @default(0)
+  tambahanMenit       Int                @default(0)
   // Ringkasan untuk dashboard pantau (tugas #17).
-  jumlahDijawab     Int         @default(0)
-  aktivitasKode     String?
-  aktivitasWaktu    DateTime?   @db.Timestamptz(3)
-  sesi              SesiUjian   @relation(fields: [sesiId], references: [id], onDelete: Cascade)
-  siswa             Siswa       @relation(fields: [siswaId], references: [id])
-  jawaban           Jawaban[]
-  nilai             Nilai?
+  jumlahDijawab       Int                @default(0)
+  aktivitasKode       String?
+  aktivitasWaktu      DateTime?          @db.Timestamptz(3)
+  // Konsep Jo 8 Des 2026, menunggu tinjauan Raka:
+  // kunci layar setelah pelanggaran pindah tab (Jo #4/#7); jawaban ditolak server sampai waktu ini.
+  terkunciSampai      DateTime?          @db.Timestamptz(3)
+  // batas percobaan token pengganti captcha kedua (Jo #6).
+  percobaanToken      Int                @default(0)
+  tokenTerkunciSampai DateTime?          @db.Timestamptz(3)
+  sesi                SesiUjian          @relation(fields: [sesiId], references: [id], onDelete: Cascade)
+  siswa               Siswa              @relation(fields: [siswaId], references: [id])
+  jawaban             Jawaban[]
+  nilai               Nilai?
+  lampiran            LampiranHitungan[]
 
   @@unique([sesiId, siswaId])
   @@index([sesiId, jamKumpul])
@@ -131,4 +141,19 @@ model Nilai {
   diisiOleh  String?
   updatedAt  DateTime    @updatedAt @db.Timestamptz(3)
   peserta    PesertaSesi @relation(fields: [pesertaId], references: [id], onDelete: Cascade)
+}
+
+// Foto/PDF lembar hitungan yang diunggah siswa setelah selesai ujian (Jo #2, ditampilkan di koreksi Gusti #6).
+// File disimpan lewat src/lib/penyimpanan.ts di <UPLOAD_DIR>/lampiran/<sesiId>/<namaFile>. Konsep Jo 8 Des 2026, menunggu tinjauan Raka.
+model LampiranHitungan {
+  id        Int         @id @default(autoincrement())
+  pesertaId Int
+  namaFile  String      @unique // nama acak di penyimpanan
+  namaAsli  String
+  mime      String // image/png | image/jpeg | application/pdf
+  ukuran    Int // byte
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  peserta   PesertaSesi @relation(fields: [pesertaId], references: [id], onDelete: Cascade)
+
+  @@index([pesertaId])
 }

@@ -105,6 +105,38 @@
   pointer-events: auto;
 }
 
+/* Zoom teks soal & opsi di layar ujian. --skala-teks dipasang di pembungkus layar ujian;
+   di luar layar ujian (mis. pratinjau guru) nilainya 1 sehingga ukuran tetap seperti semula. */
+.teks-soal {
+  font-size: calc(16px * var(--skala-teks, 1));
+}
+.teks-opsi {
+  font-size: calc(15px * var(--skala-teks, 1));
+}
+
+/* Mode gelap layar ujian siswa: kelas bersama ikut gelap hanya di dalam .ujian-gelap. */
+.ujian-gelap {
+  color-scheme: dark;
+}
+.ujian-gelap .kartu {
+  @apply border-slate-700 bg-slate-900;
+}
+.ujian-gelap .btn-garis {
+  @apply border-slate-600 bg-slate-800 text-slate-100 hover:border-blue-300 hover:text-blue-200;
+}
+.ujian-gelap .input {
+  @apply border-slate-600 bg-slate-800 text-slate-100 placeholder:text-slate-500 focus:border-blue-400 focus:ring-blue-400/25;
+}
+.ujian-gelap .input:disabled {
+  @apply bg-slate-800/60 text-slate-400;
+}
+.ujian-gelap .label {
+  @apply text-slate-300;
+}
+.ujian-gelap :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: #93c5fd;
+}
+
 @media print {
   .mode-ujian {
     display: none !important;

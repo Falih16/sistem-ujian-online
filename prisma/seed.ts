@@ -6,10 +6,11 @@
  *   npm run dev:reset -- --mulai 09:00      -> jadwal relatif terhadap jam mulai (WIB, hari ini)
  *   npm run seed:dev                        -> hanya mengisi data, tanpa menghapus (DB harus kosong)
  *
- * Jadwal (T = jam mulai demo):
- *   - Sejarah Indonesia XI IPA 1 : T-5 menit  s.d. T+38 menit (berakhir saat segmen 6)
- *   - Biologi XI IPA 1           : T+15 menit s.d. T+100 menit (paket masih Draf; difinalkan guru di segmen 2)
- *   - Matematika XI IPA 1 & XI IPS 1 : kemarin 07:30–09:00, sudah ditutup dan berisi jawaban (segmen 7 & 8)
+ * Jadwal (T = jam acuan, default "sekarang"):
+ *   - Sejarah Indonesia XI IPA 1 : T-5 menit  s.d. T+38 menit (sedang berlangsung)
+ *   - Biologi XI IPA 1           : T+15 menit s.d. T+100 menit (paket masih Draf, untuk mencoba finalisasi oleh guru)
+ *   - Matematika XI IPA 1 & XI IPS 1 : kemarin 07:30–09:00, sudah ditutup dan berisi jawaban (untuk koreksi dan rekap)
+ * Pemetaan jadwal ini ke skenario demo 28 Nov 2026 ada di docs/arsip/demo-2026-11.md.
  *   - Matematika X IPA 1         : besok 07:30–09:00 (paket Draf, tampil merah di dashboard Admin Angkatan X)
  * Semua nama dan nomor induk fiktif.
  */
@@ -40,8 +41,8 @@ function arg(nama: string) {
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 
-function jamDemo(): Date {
-  const m = arg('mulai') ?? process.env.DEMO_MULAI;
+function jamAcuan(): Date {
+  const m = arg('mulai') ?? process.env.JAM_MULAI_DEV;
   const now = new Date();
   if (!m) {
     now.setSeconds(0, 0);
@@ -119,8 +120,8 @@ async function buatPaket(args: {
 }
 
 async function main() {
-  const T = jamDemo();
-  console.log(`Jam mulai demo (T): ${T.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB`);
+  const T = jamAcuan();
+  console.log(`Jam acuan jadwal (T): ${T.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB`);
 
   // Salin gambar contoh ke folder unggahan.
   const uploads = path.join(process.cwd(), 'data', 'uploads');

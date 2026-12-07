@@ -21,6 +21,9 @@ model PaketSoal {
   guruId     Int
   status     StatusPaket @default(DRAF)
   finalAt    DateTime?   @db.Timestamptz(3)
+  // Pengacakan per siswa (Jo #1, sakelar di editor Gusti #4). Konsep Jo 8 Des 2026, menunggu tinjauan Raka.
+  acakSoal   Boolean     @default(false) // acak urutan soal di dalam kelompok tipe yang sama
+  acakOpsi   Boolean     @default(true) // acak urutan opsi PG/PGK
   createdAt  DateTime    @default(now()) @db.Timestamptz(3)
   mapel      Mapel       @relation(fields: [mapelId], references: [id])
   guru       Guru        @relation(fields: [guruId], references: [id])

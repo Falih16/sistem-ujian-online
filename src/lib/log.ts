@@ -72,6 +72,7 @@ export const LABEL_LOG: Record<string, string> = {
   PASSWORD_DIUBAH: 'Password diubah oleh pemilik akun',
   PASSWORD_DIRESET: 'Password direset admin ke tanggal lahir',
   PENGAWAS_DIATUR: 'Pengawas sesi diatur',
+  ATUR_DURASI_UNGGAH: 'Durasi unggah foto hitungan sesi diubah',
   BERITA_ACARA_DISIMPAN: 'Berita acara disimpan',
   BERITA_ACARA_FINAL: 'Berita acara difinalkan',
   ADMIN_DIBUAT_SETUP: 'Admin Utama pertama dibuat lewat setup',
