@@ -4,23 +4,27 @@ Catatan kerja yang hidup untuk melanjutkan proyek antar sesi Claude Code dan ant
 
 ## Fokus saat ini
 
-**Versi full, server di VPS** (diputuskan 7 Des 2026). Urutan pengerjaan dari `docs/PEMBAGIAN-TUGAS.md`: Raka menyelesaikan fondasi #1 (PostgreSQL + migrasi Prisma) dan #2 (skema banyak file) lebih dulu. Sambil menunggu, Jo dan Gusti mengerjakan tugas yang tidak mengubah skema.
+**Versi full, server di VPS** (diputuskan 7 Des 2026). Fondasi Raka #1–#2 (PostgreSQL + skema banyak file) sudah masuk ke `god-is-good` (`b88b4e9`). Jo mulai mengerjakan bagiannya per gelombang (lihat bagian Jo di bawah).
 
 ## Status terkini
 
-_Terakhir diperbarui: 2026-12-07_
+_Terakhir diperbarui: 2026-12-08 (Jo)_
 
-**Git**
-- Branch aktif `god-is-good` di `56daeeb` (commit dokumen agen oleh Raka), melacak `upstream/god-is-good`. Branch ini memuat fitur guru pengawas + berita acara serta `docs/PEMBAGIAN-TUGAS.md`.
-- **Ada perubahan besar yang belum di-commit**: hasil fondasi Raka #1–#8 dan #19 dari subagen (lihat log 7 Des, sesi kedua). Pengguna memilih tanpa commit, dan ditinjau dulu sebelum di-commit.
-- `upstream/main` di `477091a` (roadmap versi full). `main` lokal di `a3cbee7` dan melacak `origin/main`, bukan `upstream/main`.
-- Tag `v0.9.1` yang disebut `PEMBAGIAN-TUGAS.md` belum ada di lokal maupun upstream. Yang ada hanya `v1.1-demo` (`09e164a`).
-- Branch `kolaborasi-natan` hanya ada di `origin`, tidak ada branch lokalnya.
+**Git** (repo `NelHativa/sistem-ujian-online`; nama remote-nya berbeda per laptop, lihat Lingkungan)
+- Branch kerja `god-is-good` di `4d97f35` (commit kosong catatan rapat 7 Des), di atas `b88b4e9` (fondasi Raka: PostgreSQL, skema banyak file, deploy VPS, CI). Fondasi Raka sudah di-commit dan di-push.
+- `main` di GitHub masih di `477091a` (roadmap versi full), tertinggal 11 commit dari `god-is-good`. Belum ada PR `god-is-good` → `main`. Rencananya lewat PR supaya CI dan tinjauan berjalan.
+- Titik cabang untuk branch tugas: `god-is-good` (diputuskan 8 Des, menggantikan tag `v0.9.1` yang tidak pernah dibuat).
+- **Pekerjaan Jo gelombang 1 dan 2 belum di-commit** (sengaja, di-commit setelah gelombang selesai dan ditinjau Jo). `git mv contoh-gambar/ → docs/arsip/aset-demo/` sudah ter-stage.
 
-**Lingkungan lokal (laptop WSL)**
-- Kode sekarang memakai PostgreSQL, tetapi **belum pernah diuji dengan database sungguhan**. Docker Desktop ada di Windows, tetapi integrasi WSL belum aktif (Settings → Resources → WSL integration → Ubuntu-26.04).
-- `.env` lokal masih `DATABASE_URL="file:../data/ujian.db"` (SQLite) dan belum diubah. Pengguna belum menjawab apakah Claude boleh mengubahnya. Selama itu, perintah dijalankan dengan `DATABASE_URL="postgresql://ujian:ujian@localhost:5432/ujian?schema=public"` secara inline.
-- `data/ujian.db*` dan `.next/` adalah sisa demo 26 Nov dan tidak dipakai lagi.
+**Lingkungan lokal**
+- Laptop Jo (WSL, `origin` = repo `NelHativa`, tanpa remote `upstream`):
+  - PostgreSQL 18.6 dipasang lewat apt (bukan Docker), user/DB/password `ujian`, sesuai `.env.example`. Nyalakan dengan `sudo service postgresql start` bila mati setelah WSL restart.
+  - `.env` sudah memakai PostgreSQL. `.env` SQLite lama dicadangkan di `~/env-sistem-ujian.sqlite-lama` (di luar repo).
+  - Migrasi awal sudah diterapkan (`db:deploy`) dan data contoh sudah diisi (`npx tsx prisma/seed.ts`). `npm run dev:reset` ditolak Prisma bila dijalankan oleh AI tanpa persetujuan eksplisit; jalankan sendiri bila perlu.
+  - Halaman admin sesi (`PengawasSesi`) yang sebelumnya error di SQLite sudah jalan.
+  - Migrasi konsep Jo `20261207193801_konsep_jo_gelombang2` sudah diterapkan di DB lokal. Jadwal sesi 1 di DB lokal sempat diubah untuk pengujian; jalankan `npm run dev:reset` sendiri untuk data contoh yang segar.
+- Laptop Raka (WSL, catatan 7 Des): `origin` = fork, `upstream` = repo `NelHativa`. Docker Desktop ada di Windows, tetapi integrasi WSL belum aktif.
+- `data/ujian.db*` dan `.next/` lama adalah sisa demo 26 Nov dan tidak dipakai lagi.
 
 ## Status per bagian
 
@@ -51,6 +55,20 @@ Dianalisis 7 Des 2026 dari kode di branch `god-is-good`.
 | 19 | Hapus teks "demo" | **Belum ditinjau**: teks di `data/page.tsx`, `FormPengaturan.tsx`, `LoginShell.tsx`, `app/layout.tsx` sudah diganti oleh subagen yang dihentikan |
 | 20 | Test hak akses admin, penutupan sesi | Belum |
 
+**Catatan ketergantungan dari Jo (8 Des), mohon ditinjau Raka setelah pull:**
+- Jo membuat **konsep skema** langsung di tugasnya (sesuai keputusan 8 Des), lalu Raka meninjau dan menyesuaikannya lewat GitHub. Sudah dibuat di migrasi `prisma/schema/migrations/20261207193801_konsep_jo_gelombang2/` (hanya menambah kolom dan tabel), setiap kolom diberi komentar "Konsep Jo 8 Des 2026":
+  - `PesertaSesi.terkunciSampai` (kunci layar pelanggaran, Jo #4/#7)
+  - `PesertaSesi.percobaanToken`, `PesertaSesi.tokenTerkunciSampai` (batas percobaan token, Jo #6)
+  - `PaketSoal.acakSoal` (default `false`) dan `PaketSoal.acakOpsi` (default `true`) (Jo #1; sakelarnya di editor Gusti #4, belum dibuat)
+  - `SesiUjian.durasiUnggahMenit Int?` (null = default Pengaturan) dan model baru `LampiranHitungan` (Jo #2)
+- Setelan global baru di `Pengaturan` (kunci-nilai, tanpa migrasi): `suaraSirine` (default mati) dan `durasiUnggahFotoMenit` (default 15), lengkap dengan isian di `FormPengaturan.tsx` dan validasi di `api/admin/pengaturan`. Ini mengerjakan sebagian Raka #15.
+- File Raka yang ikut diubah Jo (mohon ditinjau): `api/admin/pengaturan/route.ts`, `api/admin/sesi/[id]/aksi/route.ts` (aksi `ATUR_DURASI_UNGGAH`), `src/lib/pantau.ts` (`unggahHitungan` di respons pantau), `src/components/admin/Pantau.tsx` (kontrol durasi unggah, mode ADMIN dan PENGAWAS), `src/components/admin/FormPengaturan.tsx`, `admin/(app)/pengaturan/page.tsx`, dan `src/lib/log.ts` (label `ATUR_DURASI_UNGGAH`).
+- Modul penyimpanan file: `src/lib/penyimpanan.ts` (folder dasar dari `.env` `UPLOAD_DIR`, default `data/uploads`; lampiran di `lampiran/<sesiId>/`). `FOLDER_UNGGAHAN` di `src/lib/unggahan.ts` ikut memakai folder dasar ini. Menyentuh Raka #1 dan #13: folder lampiran ikut di-backup, dan bila `UPLOAD_DIR` di luar repo, `.gitignore` tidak berlaku.
+- Unggahan lampiran sampai 10 MB per file. `deploy/Caddyfile` tidak membatasi ukuran body, jadi aman. Bila reverse proxy diganti nginx, set `client_max_body_size` minimal `11m` (default nginx 1 MB).
+- Belum ada pembersihan file lampiran di disk saat sesi/peserta dihapus (baris DB terhapus lewat cascade, file tertinggal). Perlu diputuskan bersama Raka #11 (hapus sesi).
+- Log minimal (Jo #5) mulai berlaku: route `jawaban` tidak lagi mencatat `JAWABAN_DISIMPAN`/`JAWABAN_DITOLAK_WAKTU`. `LABEL_LOG` sengaja tidak diubah supaya log lama tetap tampil (Raka #18).
+- Sirine diganti kunci layar (Jo #4/#7). Flag `PesertaSesi.sirine` tetap diisi server pada pelanggaran ke-3, jadi notifikasi Pantau masih jalan. Teks "sirine" di Pantau dan sheet Pelanggaran Excel perlu disesuaikan (Raka #18). `KODE_PELANGGARAN` masih memuat PrintScreen dan keluar layar penuh untuk log lama.
+
 Temuan terbuka di kode admin:
 1. `ATUR_PENGAWAS` tidak memeriksa status berita acara (`src/app/api/admin/sesi/[id]/aksi/route.ts`). Cetakan berita acara membaca daftar pengawas secara langsung (`src/lib/pengawas.ts`), jadi berita acara yang sudah Final bisa berubah nama pengawasnya.
 2. `POST /api/admin/sesi` menerima jam mulai di masa lalu. Penjadwal langsung menutup sesi itu dan menandai semua siswa `TIDAK_HADIR`, padahal belum ada edit/hapus sesi.
@@ -61,7 +79,19 @@ Temuan terbuka di kode admin:
 
 ### Jo: murid
 
-Belum dicatat di file ini. Lihat `docs/PEMBAGIAN-TUGAS.md`.
+Daftar tugas disetujui Jo pada 8 Des 2026. Dikerjakan per gelombang, tanpa commit sampai ditinjau Jo.
+
+| # | Tugas | Gelombang | Status |
+|---|---|---|---|
+| 3 | Zoom dan mode gelap | 1 | Selesai, belum di-commit, **belum dicek di HP**: `KontrolTampilan.tsx` (zoom teks 90–150%, mode gelap, localStorage `ujian-tampilan`), kelas `ujian-gelap` hanya di pembungkus layar ujian (`darkMode` selector di `tailwind.config.ts`). Pratinjau guru tidak berubah |
+| 5 | Log minimal | 1, 2 | Selesai, belum di-commit: log jawaban, token, PrintScreen, layar penuh, koneksi, dan wake lock dihentikan. Server tetap menerima kode lama dari antrean offline tanpa mencatatnya. Label lama di `LABEL_LOG` dipertahankan |
+| 8 | Percepat simpan jawaban | 1 | Selesai, belum di-commit: satu transaksi untuk semua item, cache daftar soal per paket (5 menit, dimuat ulang bila ada soal tak dikenal), duplikat dalam satu antrean diambil yang terakhir. Diuji lewat alur siswa sungguhan di PostgreSQL |
+| 9 | Hapus "demo" | 1 | Selesai, belum di-commit: komentar/keluaran seed dirapikan (`jamAcuan`, env `JAM_MULAI_DEV`), `contoh-gambar/` dipindah ke `docs/arsip/aset-demo/`. Teks UI sudah dibersihkan Raka (#19) |
+| 4, 7 | Aturan pelanggaran baru + kunci layar (pengganti sirine) | 2 | Selesai, belum di-commit, **belum dicek di HP**: `src/lib/kunciLayar.ts`, route `peristiwa` (update bersyarat), `jawaban` menolak 423 `TERKUNCI_PELANGGARAN` selama terkunci, lapisan merah `LapisanKunci` di `LayarUjian.tsx` (kunci optimistis, hitung mundur jam server, `inert`). Sirine hanya berbunyi bila `suaraSirine` aktif. Diuji lewat API: 1 mnt/1 mnt/5 mnt, pindah tab saat terkunci tidak dihitung, kunci tetap setelah reload, peristiwa tertahan offline tidak mengunci dua kali |
+| 6 | Batas percobaan token, hapus captcha kedua | 2 | Selesai, belum di-commit: `src/lib/batasToken.ts`, 5 kali salah → 429 terkunci 5 menit, token benar mereset. Diuji lewat API |
+| 1 | Acak soal per jenis | 2 | Selesai, belum di-commit: `acakPerTipe()` di `src/lib/acak.ts` (posisi tiap tipe tetap), `soalUntukSiswa()` mengikuti `acakSoal`/`acakOpsi` dan mengirim `nomor` tampil + `nomorAsli`. Diuji dengan DB. Sakelar dan pengingat finalisasi di editor paket = Gusti #4 (belum) |
+| 2 | Unggah foto lembar hitungan | 2 | Selesai, belum di-commit, **belum dicek di HP**: `src/lib/penyimpanan.ts`, `src/lib/unggahFoto.ts`, API `api/ujian/[sesiId]/lampiran/**` (siswa) dan `api/lampiran/[id]` (admin/pengawas/guru pemilik paket), komponen `UnggahHitungan.tsx` di langkah SELESAI (hanya bila paket punya soal hitungan). Durasi default di Pengaturan, per sesi lewat Pantau (admin dan pengawas). Diuji lewat API: format, maks 5 file, 10 MB, hak akses, jendela tertutup, durasi per sesi. Menampilkan lampiran di halaman koreksi = Gusti #6 |
+| 10 | Test integrasi dan end-to-end | 3 | Belum. Playwright tidak dipasang dulu (8 Des); mulai dari test integrasi tanpa browser |
 
 ### Gusti: guru
 
@@ -74,12 +104,19 @@ Keputusan pemilik proyek lengkapnya ada di `docs/PEMBAGIAN-TUGAS.md`. Ringkasnya
 - Satu database, dengan definisi akun di file skema tersendiri (`prisma/schema/akun.prisma`).
 - Login tetap memakai sistem sendiri (bcrypt + `SesiLogin`).
 - Pengawas adalah guru yang ditugaskan per sesi, bukan jenis akun baru.
-- Versi full: hanya pindah tab yang dihitung pelanggaran. Log siswa dibuat minimal (login, mulai, kumpul, pindah tab).
+- Versi full: hanya pindah tab yang dihitung pelanggaran. Log siswa dibuat minimal (login, mulai, kumpul, pindah tab). PrintScreen dan keluar layar penuh tidak dicatat.
+- Sirine diganti **kunci layar** (8 Des): 1 menit untuk pelanggaran ke-1 dan ke-2, 5 menit untuk ke-3 dan seterusnya, ditegakkan di server, tanpa buka kunci manual, waktu ujian tetap berjalan. Suara sirine tetap bisa diatur admin, default mati.
+- Jendela foto hitungan ditutup 15 menit setelah jam selesai sesi, terpisah dari toleransi edit dan kumpul (8 Des).
+- Konsep skema boleh dibuat pemilik tugas, lalu ditinjau Raka (8 Des). Titik cabang branch tugas: `god-is-good`.
 - Claude tidak bisa mengunduh atau memasang binary sendiri, karena ditolak sistem izin. Pemasangan alat dan perintah yang butuh hak Administrator Windows dijalankan pengguna, misalnya lewat `! <perintah>`.
 
 ## Pertanyaan terbuka
 
-- Titik cabang untuk branch `raka/admin-...` dan kawan-kawan: tag `v0.9.1` belum ada. Perlu disepakati apakah memakai `upstream/god-is-good`, `upstream/main`, atau tag baru, dan ke branch mana PR diarahkan.
+- **[TERJAWAB 8 Des]** Titik cabang untuk branch `raka/admin-...` dan kawan-kawan: tag `v0.9.1` belum ada. Jawaban: bercabang dari `god-is-good` (lokal dan `origin/god-is-good`). Branch tujuan PR untuk tugas kecil belum ditegaskan; asumsinya ke `god-is-good`, lalu `god-is-good` → `main` lewat PR.
+- **[TERJAWAB 8 Des]** Apakah Jo sudah menyetujui daftar tugasnya? Jawaban: sudah. Keputusan tambahannya di `docs/PEMBAGIAN-TUGAS.md`, Keputusan nomor 8.
+- **[TERJAWAB 8 Des]** Apakah Playwright (devDependency, ~150–300 MB browser) boleh dipakai untuk test end-to-end Jo #10? Jawaban Jo: jangan dipasang dulu. Gelombang 3 dimulai dengan test integrasi tanpa browser (route API langsung ke PostgreSQL).
+- **[TERJAWAB 8 Des]** Kunci layar: (1) siswa bisa membuka aplikasi lain tanpa tambahan hukuman selama kunci berjalan; (2) siswa yang offline saat pindah tab bisa terkunci dua kali. Jawaban Jo: (1) diterima, diantisipasi lewat briefing guru agar siswa memakai kecerahan layar HP 70–80% sehingga lapisan merah mudah terlihat pengawas (bukan fitur, browser tidak bisa mengatur kecerahan, dan tidak ditambahkan ke aturan konfirmasi); (2) diperbaiki: kunci dihitung dari jam kejadian di perangkat (`waktuKejadian()` di `src/lib/kunciLayar.ts`).
+- **[TERJAWAB 8 Des]** Foto HEIC dari iPhone ditolak (hanya PNG/JPG/PDF). Jawaban Jo: terima HEIC juga, untuk berjaga bila konversi otomatis ke JPEG gagal. Sudah diterapkan di `deteksiJenisLampiran()`. Chrome/Firefox di laptop belum bisa menampilkan HEIC, jadi tampilan lampiran di koreksi (Gusti #6) perlu menyediakan tombol unduh untuk file HEIC.
 - Database di VPS atau Supabase, penyedia VPS, domain, dan siapa yang mengelola server.
 - Apakah sesi lintas grup (temuan no. 6) memang boleh dibuat?
 - File PRD v1.0 belum ada di `docs/`, jadi kode kebutuhan baru belum bisa diberikan.
@@ -98,7 +135,8 @@ Keputusan pemilik proyek lengkapnya ada di `docs/PEMBAGIAN-TUGAS.md`. Ringkasnya
 | Kumpul, `caraKumpul` | Submit jawaban: `MANUAL` (siswa), `OTOMATIS` (penjadwal server), `PAKSA_ADMIN` |
 | Toleransi edit / kumpul | Jeda setelah jam selesai: jawaban masih bisa diubah (edit), lalu hanya bisa dikumpulkan (kumpul) |
 | Ragu | Tanda "ragu-ragu" pada jawaban. Tidak dicatat di log |
-| Pelanggaran, sirine | Di kode saat ini: keluar tab, PrintScreen, keluar layar penuh. Pelanggaran ke-3 membunyikan sirine dan memberi notifikasi di dashboard. Versi full: hanya pindah tab |
+| Pelanggaran, sirine | Di kode saat ini: keluar tab, PrintScreen, keluar layar penuh. Pelanggaran ke-3 membunyikan sirine dan memberi notifikasi di dashboard. Versi full: hanya pindah tab, dan sirine diganti kunci layar |
+| Kunci layar | Versi full (Jo #4/#7): setelah pelanggaran, layar siswa tertutup merah dan jawaban ditolak server selama 1 menit (pelanggaran ke-1–2) atau 5 menit (ke-3 dst.) |
 | Grup kelas / angkatan | Pengelompokan kelas (mis. Angkatan XI) yang menjadi cakupan Admin Grup |
 | Admin Utama / Admin Grup | `UTAMA` mengelola semua grup dan Pengaturan; `GRUP` hanya grupnya |
 | Penugasan | Relasi guru, mapel, dan kelas yang diajarnya |
@@ -110,6 +148,19 @@ Keputusan pemilik proyek lengkapnya ada di `docs/PEMBAGIAN-TUGAS.md`. Ringkasnya
 ## Log sesi
 
 Entri terbaru di atas. Isi setiap entri: apa yang dikerjakan, apa yang belum selesai, dan langkah berikutnya.
+
+### 2026-12-08: Setup PostgreSQL lokal & gelombang 1 bagian Jo (Jo)
+
+- **Dikerjakan:**
+  - PostgreSQL 18.6 dipasang lewat apt di laptop Jo. `.env` dipindah ke PostgreSQL, migrasi diterapkan, dan data contoh diisi. Error `main.PengawasSesi` di halaman admin sesi (sisa SQLite) sudah hilang.
+  - Keputusan bagian Jo dicatat di `docs/PEMBAGIAN-TUGAS.md`: kunci layar pengganti sirine, jendela foto, acak soal/opsi, log minimal, konsep skema, dan titik cabang.
+  - Gelombang 1: #8 dan sebagian #5 (route `jawaban`), #9 (seed dan aset demo), #3 (zoom dan mode gelap, lewat subagen).
+  - `/cek` lolos setelah gelombang 1: typecheck, test 17/17, dan build.
+  - Gelombang 2: konsep skema + migrasi, setelan global baru, #1 (dikerjakan langsung), #4/#5/#6/#7 dan #2 (dua subagen paralel, lalu ditinjau). Semua skenario diuji lewat API di server dev dengan PostgreSQL. `/cek` lolos: typecheck, test 42/42, dan build.
+  - Dokumen disesuaikan: `CLAUDE.md` (aturan konsep skema, titik cabang, remote per laptop, route `jawaban`, tampilan layar ujian, log minimal, larangan `migrate reset` oleh agen), `README.md` (PostgreSQL tanpa Docker), `docs/README.md`, dan `docs/ROADMAP-VERSI-FULL.md` (aset demo diarsipkan).
+- **Belum selesai:** semua perubahan belum di-commit (menunggu tinjauan Jo). Tampilan belum dicek di HP (zoom, mode gelap, lapisan kunci merah, unggah foto lewat kamera). Gelombang 3 (#10) belum dimulai.
+  - Setelah gelombang 2: HEIC diterima di unggah foto, kunci dihitung dari jam kejadian (perbaikan kunci ganda offline). Playwright ditunda. Test 47/47.
+- **Berikutnya:** Jo mencoba di HP, lalu commit gelombang 1–2. Raka meninjau konsep skema dan file admin yang ikut diubah. Gusti mengerjakan sakelar acak + pengingat finalisasi (#4) dan tampilan lampiran di koreksi, termasuk tombol unduh untuk HEIC (#6). Gelombang 3: test integrasi tanpa browser.
 
 ### 2026-12-07 (sesi kedua): Fondasi Raka lewat subagen (dihentikan pengguna)
 

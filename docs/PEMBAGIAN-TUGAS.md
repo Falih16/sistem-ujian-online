@@ -1,6 +1,6 @@
 # Pembagian Tugas Versi Full
 
-_Disusun: 5 Desember 2026, diperbarui 7 Desember 2026 (server memakai VPS). Sumber: `docs/ROADMAP-VERSI-FULL.md`, catatan tambahan pemilik proyek, dan jawaban pemilik proyek atas pertanyaan klarifikasi (bagian [Keputusan](#keputusan-pemilik-proyek))._
+_Disusun: 5 Desember 2026, diperbarui 7 Desember 2026 (server memakai VPS) dan 8 Desember 2026 (keputusan bagian Jo). Sumber: `docs/ROADMAP-VERSI-FULL.md`, catatan tambahan pemilik proyek, dan jawaban pemilik proyek atas pertanyaan klarifikasi (bagian [Keputusan](#keputusan-pemilik-proyek))._
 
 Pekerjaan dibagi per sudut pandang pengguna. Setiap orang memegang satu bagian.
 
@@ -18,25 +18,28 @@ Kalau sebuah tugas menyentuh bagian orang lain, pemilik tugas tetap mengerjakann
 
 Fokus: semua yang dilihat dan dialami siswa, dari login sampai selesai ujian.
 
+_Daftar tugas ini sudah dibaca dan disetujui Jo (8 Desember 2026). Keputusan tambahan tanggal itu ada di [Keputusan](#keputusan-pemilik-proyek) nomor 8._
+
 ### Fitur baru
 
-1. **Acak urutan soal per jenis.** Soal diacak per siswa, tetapi hanya di dalam kelompok tipe yang sama: PG dengan PG, PGK dengan PGK, BS dengan BS, Esai dengan Esai. Urutan kelompok tidak berubah, dan tidak ada soal yang pindah ke kelompok lain. Opsi jawaban PG/PGK tetap diacak seperti sekarang. Urutannya harus deterministik per siswa (pakai `acakDeterministik` dengan `peserta.seed`) supaya tetap sama setelah reload. Nomor soal di layar mengikuti urutan baru, sedangkan log dan koreksi tetap memakai nomor asli. Sakelar aktif/nonaktif per paket dibuat Gusti.
+1. **Acak urutan soal per jenis.** Soal diacak per siswa, tetapi hanya di dalam kelompok tipe yang sama: PG dengan PG, PGK dengan PGK, BS dengan BS, Esai dengan Esai. Urutan kelompok tidak berubah, dan tidak ada soal yang pindah ke kelompok lain. Ada dua sakelar per paket: **acak soal** (default **nonaktif**) dan **acak opsi jawaban** PG/PGK (default **aktif**, seperti perilaku sekarang). Urutannya harus deterministik per siswa (pakai `acakDeterministik` dengan `peserta.seed`) supaya tetap sama setelah reload. Nomor soal di layar mengikuti urutan baru, sedangkan log dan koreksi tetap memakai nomor asli. Sakelar aktif/nonaktif per paket dibuat Gusti.
 2. **Unggah foto lembar hitungan.**
    - Muncul **setelah siswa selesai ujian** (kumpul manual, otomatis, atau paksa admin).
-   - Jendela unggah **15 menit** sejak siswa selesai. Lewat dari itu, unggahan ditolak server. Simpan durasinya di Pengaturan (dibuat Raka), jangan ditulis langsung di kode.
-   - Format **PNG, JPG, JPEG, PDF**. Periksa isi file (signature), bukan hanya ekstensinya, seperti di `src/app/api/unggah/route.ts`. Tentukan batas ukuran dan jumlah file.
+   - Jendela unggah ditutup **15 menit setelah jam selesai sesi** (diputuskan 8 Des). Lewat dari itu, unggahan ditolak server. Durasi ini setelan tersendiri, terpisah dari toleransi edit (1 menit) dan toleransi kumpul jawaban (15 menit). Akibatnya siswa yang baru selesai di akhir toleransi kumpul (misalnya dipaksa kumpul penjadwal di menit ke-16) tidak sempat mengunggah, dan harus menghubungi pengawas di ruangan.
+   - Durasinya bisa diubah: nilai default global diatur admin di Pengaturan, lalu admin dan pengawas bisa mengubahnya per sesi. Jangan ditulis langsung di kode.
+   - Format **PNG, JPG, JPEG, PDF**, ditambah **HEIC** dari iPhone (8 Des, berjaga bila konversi otomatis ke JPEG gagal; di laptop staf filenya diunduh karena Chrome belum bisa menampilkannya). Periksa isi file (signature), bukan hanya ekstensinya, seperti di `src/app/api/unggah/route.ts`. Tentukan batas ukuran dan jumlah file.
    - Bisa dikerjakan dari HP (ambil foto langsung dari kamera).
-   - Perlu tabel lampiran baru (diajukan ke Raka) dan tempat penyimpanan file di VPS (ditentukan Raka, lihat Raka #1). Gusti menampilkannya di halaman koreksi.
+   - Perlu tabel lampiran baru (konsepnya dibuat Jo, ditinjau Raka) dan tempat penyimpanan file. Untuk sekarang: folder tersendiri `data/uploads/lampiran/<sesiId>/` lewat satu modul penyimpanan, dengan folder dasar yang bisa diatur lewat `.env` (`UPLOAD_DIR`), supaya mudah diarahkan ke folder lain atau penyimpanan objek setelah VPS ada. File disajikan lewat route yang memeriksa hak akses (siswa pemilik, guru, pengawas, admin), tidak sebagai file publik. Gusti menampilkannya di halaman koreksi.
 3. **Zoom dan mode gelap di layar ujian.** Di sudut atas layar ujian (kiri atau kanan), tambahkan tombol **perbesar**, **perkecil**, dan sakelar **mode gelap/terang**. Pilihan siswa tersimpan di perangkat. Watermark, lapisan peringatan, dan gambar soal harus tetap terbaca di mode gelap.
 4. **Aturan pelanggaran baru.** Lihat [Aturan anti-kecurangan baru](#aturan-anti-kecurangan-baru) di bawah.
 
 ### Perbaikan
 
-5. **Log minimal dari sisi siswa.** Catat hanya **login, mulai ujian, kumpul jawaban**, serta **pindah tab beserta jumlahnya**. Hentikan log `JAWABAN_DISIMPAN`, `JAWABAN_DITOLAK_WAKTU`, `TOKEN_BENAR/SALAH`, `KONEKSI_*`, dan `WAKE_LOCK_TIDAK_TERSEDIA`. Ini sekaligus menyelesaikan masalah log isi esai yang membengkak. Raka menyesuaikan tampilan log dan Excel di sisi admin.
-6. **Hapus captcha kedua di halaman token.** Gantinya, batasi jumlah percobaan token per peserta (misalnya kunci 5 menit setelah 5 kali salah).
-7. **Sirine bisa dimatikan.** Layar ujian membaca sakelar sirine dari Pengaturan (dibuat Raka).
+5. **Log minimal dari sisi siswa.** Catat hanya **login, mulai ujian, kumpul jawaban**, serta **pindah tab beserta jumlahnya**. Hentikan log `JAWABAN_DISIMPAN`, `JAWABAN_DITOLAK_WAKTU`, `TOKEN_BENAR/SALAH`, `KONEKSI_*`, dan `WAKE_LOCK_TIDAK_TERSEDIA`. PrintScreen dan keluar layar penuh juga **tidak dicatat** di log (8 Des); bila nanti perlu, pemilik proyek akan memintanya lagi. Ini sekaligus menyelesaikan masalah log isi esai yang membengkak. Raka menyesuaikan tampilan log dan Excel di sisi admin.
+6. **Hapus captcha kedua di halaman token.** Gantinya, batasi jumlah percobaan token per peserta (misalnya kunci 5 menit setelah 5 kali salah). Karena log `TOKEN_SALAH` dihentikan (#5), hitungannya disimpan di kolom baru `PesertaSesi.percobaanToken` dan `PesertaSesi.tokenTerkunciSampai` (konsep Jo, ditinjau Raka).
+7. **Sirine diganti kunci layar** (8 Des). Bunyi sirine mengganggu ruangan dan bisa dimatikan siswa lewat volume HP, jadi hukuman utamanya menjadi kunci layar (lihat [Aturan anti-kecurangan baru](#aturan-anti-kecurangan-baru)). Sakelar suara sirine tetap ada di Pengaturan (dibuat Raka, #15) dengan default **mati**, dan layar ujian membacanya.
 8. **Percepat simpan jawaban.** Route `jawaban` sekarang menjalankan beberapa query per item. Gabungkan dalam satu transaksi dan cache daftar soal paket.
-9. **Hapus tulisan "demo"** di halaman login siswa dan layar ujian.
+9. **Hapus tulisan "demo"** di halaman login siswa dan layar ujian, serta sisa konteks yang khusus demo (komentar seed, aset `contoh-gambar/`). Informasinya dipindah ke `docs/arsip/`.
 
 ### Pengujian
 
@@ -46,9 +49,16 @@ Fokus: semua yang dilihat dan dialami siswa, dari login sampai selesai ujian.
 
 | Kejadian | Sekarang | Versi full |
 |---|---|---|
-| Pindah tab / pindah aplikasi (`visibilitychange`, `blur`) | Pelanggaran. Ke-3 membunyikan sirine | **Tetap pelanggaran**, dihitung dan dicatat |
-| PrintScreen | Pelanggaran | **Bukan pelanggaran.** Layar tetap ditutup sesaat seperti sekarang, tetapi penghitung pelanggaran tidak bertambah |
-| Keluar layar penuh | Pelanggaran | **Bukan pelanggaran.** Siswa diminta masuk layar penuh lagi |
+| Pindah tab / pindah aplikasi (`visibilitychange`, `blur`) | Pelanggaran. Ke-3 membunyikan sirine | **Tetap pelanggaran**, dihitung dan dicatat. Setiap pelanggaran **mengunci layar** (lihat di bawah) |
+| PrintScreen | Pelanggaran | **Bukan pelanggaran** dan tidak dicatat. Layar tetap ditutup sesaat seperti sekarang |
+| Keluar layar penuh | Pelanggaran | **Bukan pelanggaran** dan tidak dicatat. Siswa diminta masuk layar penuh lagi |
+
+**Kunci layar** (diputuskan 8 Des, menggantikan sirine sebagai hukuman utama):
+- Pelanggaran ke-1 dan ke-2: layar terkunci **1 menit**. Pelanggaran ke-3 dan seterusnya: **5 menit**. Tidak ada buka kunci manual oleh pengawas atau admin, karena di lapangan itu justru membuat kacau.
+- Selama terkunci, seluruh layar ditutup lapisan merah penuh dan siswa sama sekali tidak bisa menjawab. Pengawas di ruangan langsung bisa melihatnya.
+- Kunci ditegakkan di server (kolom baru `PesertaSesi.terkunciSampai`, konsep Jo, ditinjau Raka): reload, keluar-masuk halaman, atau kembali lewat tab sebelumnya tetap menampilkan layar terkunci, dan jawaban yang dikirim selama terkunci ditolak.
+- Waktu ujian **tetap berjalan** selama terkunci.
+- Pindah tab selama layar terkunci **tidak** dihitung sebagai pelanggaran tambahan.
 
 Deteksi layar terbagi (split screen) **ditunda**. Lihat [Ditunda](#ditunda).
 
@@ -63,9 +73,9 @@ Fokus: menyusun soal, mengoreksi, mengolah nilai, dan tugas guru sebagai pengawa
 1. **Salin paket dan impor soal** dari Excel/Word dengan templat.
 2. **Bank soal** per mapel dengan tag materi dan tingkat kesulitan, lalu pilih soal dari bank ke paket.
 3. **Editor rumus** dan teks kaya (tebal, miring, tabel) untuk soal. Pustakanya harus bisa dipasang lokal, tanpa CDN.
-4. **Pengaturan acak per paket.** Sakelar di editor paket: acak soal per jenis aktif/nonaktif. Pengacakannya sendiri dikerjakan Jo.
+4. **Pengaturan acak per paket.** Dua sakelar di editor paket: acak soal per jenis (default nonaktif) dan acak opsi jawaban (default aktif). Pengacakannya sendiri dikerjakan Jo (sudah ada: kolom `PaketSoal.acakSoal`/`acakOpsi`, dibaca `soalUntukSiswa()`), jadi tinggal sakelar dan validasi API-nya. Sebelum guru memfinalkan paket yang soalnya tidak diacak, tampilkan pengingat: "Urutan soal saat ini tidak diacak, disarankan untuk menyalakan. Mau menyalakannya sekarang?" (8 Des).
 5. **Koreksi esai per nomor soal**: satu nomor untuk semua siswa sekaligus, selain koreksi per siswa yang sudah ada.
-6. **Tampilkan foto/PDF lembar hitungan siswa** di halaman koreksi. Unggahannya dikerjakan Jo.
+6. **Tampilkan foto/PDF lembar hitungan siswa** di halaman koreksi. Unggahannya dikerjakan Jo (sudah ada: tabel `LampiranHitungan`, file bisa dibuka guru pemilik paket lewat `GET /api/lampiran/[id]`).
 7. **Skor sebagian untuk PGK** sebagai opsi per paket (`cekBenar()` di `src/lib/penilaian.ts`).
 8. **Analisis butir soal**: tingkat kesukaran, daya beda, dan efektivitas pengecoh.
 9. **Kunci nilai**: setelah guru menyatakan selesai, nilai dikunci, dan perubahan berikutnya butuh alasan.
@@ -112,13 +122,13 @@ Fokus: data master, sesi ujian, pemantauan, dan semua yang berjalan di server.
 12. **Ruang dan penugasan pengawas**: admin menetapkan ruang dan guru pengawas untuk setiap sesi, lalu membaca berita acara yang diisi pengawas. Tampilan pengawas di aplikasi guru dikerjakan Gusti.
 13. **Backup** database dan file unggahan setiap hari, disimpan di luar VPS, dengan prosedur pemulihan yang sudah diuji. Bila database memakai Supabase, cek juga backup bawaan paketnya.
 14. **Halaman kesehatan sistem**: status penjadwal, siswa online, ukuran database, penyimpanan.
-15. **Pengaturan baru**: sakelar sirine, durasi jendela unggah foto hitungan (default 15 menit), dan sakelar lain yang dibutuhkan Jo/Gusti.
+15. **Pengaturan baru**: sakelar suara sirine (default mati, karena sirine diganti kunci layar), durasi jendela unggah foto hitungan (default 15 menit, bisa diubah per sesi oleh admin dan pengawas), dan sakelar lain yang dibutuhkan Jo/Gusti. `Pengaturan` berbentuk kunci-nilai, jadi setelan global tidak butuh migrasi.
 
 ### Perbaikan
 
 16. **Keamanan login**: batas percobaan login per akun dan per IP, cookie `secure`, header keamanan, dan password awal yang tidak bisa ditebak (wajib ganti saat login pertama, atau password acak di kartu peserta).
 17. **Dashboard pantau lebih ringan**: simpan jumlah soal dijawab dan aktivitas terakhir langsung di `PesertaSesi`, supaya pantau tidak memuat semua jawaban setiap 5 detik.
-18. **Sesuaikan log di sisi admin** dengan log minimal dari Jo: lini masa siswa, sheet Pelanggaran di Excel, `LABEL_LOG`, dan `KODE_PELANGGARAN` (PrintScreen dan keluar layar penuh dikeluarkan dari daftar pelanggaran).
+18. **Sesuaikan log di sisi admin** dengan log minimal dari Jo: lini masa siswa, sheet Pelanggaran di Excel, `LABEL_LOG`, dan `KODE_PELANGGARAN` (PrintScreen dan keluar layar penuh dikeluarkan dari daftar pelanggaran). Log lama di database tetap harus bisa ditampilkan, jadi label kode lama jangan dihapus. Notifikasi sirine di Pantau disesuaikan dengan kunci layar.
 19. **Hapus tulisan "demo"** di halaman admin, dan pindahkan bagian demo di `README.md`/`CONTEXT.md` ke `docs/arsip/`.
 
 ### Pengujian
@@ -134,8 +144,8 @@ Dengan pengawas pindah ke Gusti, bagian Raka masih paling berat karena semua pek
 ## Aturan kerja bersama
 
 - **Urutan:** Raka menyelesaikan fondasi #1 dan #2 (PostgreSQL + skema banyak file) lebih dulu. Sambil menunggu, Jo dan Gusti mengerjakan tugas yang tidak mengubah skema: Gusti #12 (lapisan gelap), Jo #3 (zoom dan mode gelap), editor rumus, analisis butir.
-- **Skema database dipegang Raka.** Siapa pun yang butuh tabel atau kolom baru (lampiran foto, bank soal, kunci nilai, pengaturan acak, penugasan pengawas) mengajukannya ke Raka, supaya tidak ada migrasi yang bentrok.
-- **Branch:** masing-masing bercabang dari `v0.9.1`, misalnya `jo/murid-...`, `gusti/guru-...`, `raka/admin-...`. Satu PR untuk satu tugas kecil, ditinjau minimal satu orang lain.
+- **Skema database dipegang Raka.** Siapa pun yang butuh tabel atau kolom baru (lampiran foto, bank soal, kunci nilai, pengaturan acak, penugasan pengawas) boleh membuat **konsepnya langsung** (perubahan `prisma/schema/*.prisma` beserta migrasinya) di tugasnya sendiri, lalu Raka meninjau dan menyesuaikannya lewat GitHub (diputuskan 8 Des). Catat setiap konsep di bagian Raka di `CONTEXT.md` supaya tidak ada migrasi yang bentrok.
+- **Branch:** titik cabangnya branch `god-is-good` (lokal dan `origin/god-is-good`), bukan tag `v0.9.1` yang tidak pernah dibuat (8 Des). Nama branch misalnya `jo/murid-...`, `gusti/guru-...`, `raka/admin-...`. Satu PR untuk satu tugas kecil, ditinjau minimal satu orang lain.
 - **Konvensi kode tetap** seperti di `CLAUDE.md`: Bahasa Indonesia, kode kebutuhan PRD di komentar, kode log baru masuk `LABEL_LOG`.
 - Sebelum PR, jalankan `npm run typecheck`, `npm test`, dan `npm run build`.
 
@@ -165,6 +175,14 @@ Dijawab 5 Desember 2026.
 5. **Zoom:** tombol perbesar/perkecil di sudut atas layar ujian, ditambah sakelar mode gelap/terang. Dipegang Jo (#3).
 6. **Pengawas:** guru yang ditugaskan. Dipegang Gusti (#11), dengan penugasan dari admin oleh Raka (#12).
 7. **Server (7 Desember 2026):** tim sepakat memakai **VPS** yang diakses lewat internet, bukan jaringan lokal sekolah. Rinciannya di [Server: VPS](#server-vps).
+8. **Bagian Jo (8 Desember 2026):**
+   - Jo sudah membaca dan menyetujui daftar tugasnya.
+   - Sirine diganti kunci layar: 1 menit untuk pelanggaran ke-1 dan ke-2, 5 menit untuk ke-3 dan seterusnya, tanpa buka kunci manual, waktu ujian tetap berjalan, dan pindah tab selama terkunci tidak dihitung. Sakelar suara sirine tetap ada dengan default mati.
+   - PrintScreen dan keluar layar penuh tidak dicatat di log.
+   - Jendela foto hitungan ditutup 15 menit setelah jam selesai sesi, terpisah dari toleransi edit dan kumpul. Default global di Pengaturan, bisa diubah per sesi oleh admin dan pengawas. Siswa yang terlambat menghubungi pengawas.
+   - File unggahan disimpan di folder tersendiri lewat satu modul dengan folder dasar dari `.env`, sampai VPS tersedia.
+   - Acak soal default nonaktif, acak opsi default aktif, dengan pengingat ke guru sebelum finalisasi.
+   - Konsep skema boleh dibuat langsung oleh pemilik tugas, lalu ditinjau Raka. Titik cabang: `god-is-good`.
 
 ## Server: VPS
 
@@ -202,4 +220,4 @@ Diputuskan 7 Desember 2026: aplikasi berjalan di **VPS** dan diakses siswa, guru
 ## Pertanyaan tersisa
 
 1. **Database di VPS atau Supabase?** Lihat [Server: VPS](#server-vps). Perlu juga ditentukan penyedia VPS, domain, dan siapa yang mengelola server.
-2. **Jendela 15 menit foto hitungan** dihitung sejak siswa menekan Kumpulkan, atau sejak jam selesai sesi? Dokumen ini memakai "sejak siswa selesai".
+2. **[TERJAWAB 8 Des]** Jendela 15 menit foto hitungan dihitung sejak siswa menekan Kumpulkan, atau sejak jam selesai sesi? Jawaban: **ditutup 15 menit setelah jam selesai sesi**, terpisah dari toleransi edit dan kumpul. Siswa yang selesai terlambat menghubungi pengawas. Rinciannya di Jo #2.

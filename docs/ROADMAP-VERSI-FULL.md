@@ -156,7 +156,7 @@ Di MVP, reset login dan paksa kumpul hanya bisa dilakukan admin. Di lapangan, tu
 | Sirine suara di HP | `src/lib/sirine.ts`, `LayarUjian.tsx` | Browser HP sering menahan suara tab di latar, dan sirine di kelas bisa mengganggu ruang lain | Jadikan opsi di Pengaturan (aktif/nonaktif). Notifikasi di dashboard pengawas tetap jalan |
 | Log isi esai penuh | `jawaban/route.ts` | Memperbesar DB (lihat 2.1) | Catat ringkasan saja |
 | Tipe `.svg` di route gambar | `src/app/api/gambar/[nama]/route.ts` | Unggahan hanya menerima PNG/JPG, jadi entri SVG tidak terpakai | Hapus |
-| Folder `contoh-gambar/` | root repo | Aset demo segmen 2 | Pindahkan ke fixture test atau hapus |
+| Folder `contoh-gambar/` | root repo | Aset demo segmen 2 | Pindahkan ke fixture test atau hapus. **Selesai 8 Des 2026:** dipindah ke `docs/arsip/aset-demo/` |
 | Bagian demo di dokumen | `README.md` (akun demo, skenario segmen), `CONTEXT.md` (checklist demo) | Sudah lewat | Pindahkan ke `docs/arsip/demo-2026-11.md`, lalu tulis ulang README untuk instalasi produksi |
 
 ---

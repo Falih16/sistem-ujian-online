@@ -8,7 +8,7 @@ Kode kebutuhan di komentar (AUTH-01, UJI-09, dan seterusnya) merujuk ke PRD Sist
 
 ## Pengembangan lokal
 
-Butuh Node.js 22 dan Docker (untuk PostgreSQL lokal).
+Butuh Node.js 22 dan PostgreSQL lokal, lewat Docker (`npm run db:up`) atau dipasang langsung.
 
 ```bash
 cp .env.example .env
@@ -18,6 +18,17 @@ npm run db:deploy      # terapkan migrasi
 npm run dev:reset      # hapus seluruh data, lalu isi data contoh
 npm run dev            # http://localhost:3000
 ```
+
+Tanpa Docker (misalnya di WSL), pasang PostgreSQL langsung dan lewati `npm run db:up`:
+
+```bash
+sudo apt install -y postgresql
+sudo service postgresql start          # bila belum menyala, mis. setelah WSL restart
+sudo -u postgres psql -c "CREATE USER ujian WITH PASSWORD 'ujian' CREATEDB;"
+sudo -u postgres psql -c "CREATE DATABASE ujian OWNER ujian;"
+```
+
+`CREATEDB` dibutuhkan karena `prisma migrate dev` membuat database bayangan.
 
 `npm run dev:reset` (dan `npm run seed:dev`) menolak berjalan bila `NODE_ENV=production` atau host di `DATABASE_URL` bukan `localhost`, `127.0.0.1`, atau `db`. Argumen `--paksa` melewati penjagaan ini, jadi jangan dipakai sembarangan. Argumen `--mulai HH:MM` mengatur jadwal contoh relatif ke jam tersebut (WIB, hari ini).
 
