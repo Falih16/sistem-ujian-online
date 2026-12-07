@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { srcGambar } from '@/components/ujian/TampilanSoal';
+import { angkaDesimal } from '@/lib/format';
 
 type Soal = {
   id: number;
@@ -18,6 +19,8 @@ type Soal = {
   opsi: { id: number; teks: string; benar: boolean }[];
   isi: number | number[] | string | null;
   benar: boolean | null;
+  /** Poin soal objektif dari skorSoal() di server (bisa pecahan bila skor sebagian PGK aktif); null untuk esai. */
+  skor: number | null;
 };
 
 type Props = {
@@ -25,10 +28,14 @@ type Props = {
   siswa: { nama: string; noUrut: number; kelas: string; nis: string };
   mapel: string;
   pelanggaran: number;
+  /** Paket memakai skor sebagian PGK dan berisi soal PGK. */
+  pgkParsial: boolean;
   soal: Soal[];
   poinEsaiAwal: Record<string, number>;
   nilaiAkhirAwal: number | null;
   catatanAwal: string;
+  /** Nilai.updatedAt saat halaman dimuat (null bila belum ada); dikirim saat simpan agar tidak menimpa hasil koreksi per nomor. */
+  versiNilai: string | null;
   sebelumnya: string | null;
   berikutnya: string | null;
   posisi: string;
@@ -44,6 +51,7 @@ export function FormKoreksi(p: Props) {
   const [galat, setGalat] = useState<string | null>(null);
   const [pesan, setPesan] = useState<string | null>(null);
   const [proses, setProses] = useState(false);
+  const [versi, setVersi] = useState(p.versiNilai);
 
   const h = useMemo(() => {
     let total = 0;
@@ -57,7 +65,7 @@ export function FormKoreksi(p: Props) {
         if (poin[s.id] !== undefined && poin[s.id] !== '' && Number.isFinite(v)) esai += Math.min(Math.max(v, 0), s.bobot);
       } else {
         totObj += s.bobot;
-        if (s.benar) obj += s.bobot;
+        obj += s.skor ?? 0;
       }
     }
     return { total, obj, totObj, esai, saran: total ? Math.round(((obj + esai) / total) * 100) : 0 };
@@ -73,11 +81,12 @@ export function FormKoreksi(p: Props) {
     const r = await fetch(`/api/guru/nilai/${p.pesertaId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ poinEsai, nilaiAkhir, catatan }),
+      body: JSON.stringify({ poinEsai, nilaiAkhir, catatan, versi }),
     });
     const j = await r.json();
     setProses(false);
     if (!r.ok) return setGalat(j.pesan);
+    setVersi(j.versi ?? null);
     setPesan('Nilai tersimpan.');
     router.refresh();
   }
@@ -95,7 +104,8 @@ export function FormKoreksi(p: Props) {
               <AlertTriangle className="h-4 w-4" /> {p.pelanggaran} pelanggaran tercatat — lihat log untuk detail.
             </p>
           )}
-          <p className="mt-2 text-xs text-slate-500">Opsi ditampilkan dalam urutan asli (bukan urutan acak siswa).</p>
+          <p className="mt-2 text-xs text-slate-500">Soal dan opsi ditampilkan dalam urutan asli (bukan urutan acak siswa).</p>
+          {p.pgkParsial && <p className="mt-1 text-xs text-slate-500">PG kompleks memakai skor sebagian: bobot × (benar dipilih − salah dipilih) ÷ jumlah kunci, minimal 0.</p>}
         </div>
         {p.soal.map((s) => (
           <article key={s.id} className="kartu p-4">
@@ -118,6 +128,10 @@ export function FormKoreksi(p: Props) {
                   (s.isi == null || (Array.isArray(s.isi) && !s.isi.length) ? (
                     <span className="lencana bg-slate-100 text-slate-600">
                       <CircleSlash className="h-3.5 w-3.5" /> Tidak dijawab
+                    </span>
+                  ) : s.skor ? (
+                    <span className="lencana bg-amber-100 text-amber-800">
+                      <Check className="h-3.5 w-3.5" /> Sebagian · {angkaDesimal(s.skor)} dari {s.bobot} poin
                     </span>
                   ) : (
                     <span className="lencana bg-rose-100 text-rose-700">
@@ -197,13 +211,13 @@ export function FormKoreksi(p: Props) {
             <div className="rounded-lg bg-slate-50 p-2.5">
               <dt className="text-xs text-slate-500">Skor objektif</dt>
               <dd className="angka font-heading text-lg font-bold">
-                {h.obj}/{h.totObj}
+                {angkaDesimal(h.obj)}/{h.totObj}
               </dd>
             </div>
             <div className="rounded-lg bg-slate-50 p-2.5">
               <dt className="text-xs text-slate-500">Poin esai</dt>
               <dd className="angka font-heading text-lg font-bold">
-                {h.esai}/{h.total - h.totObj}
+                {angkaDesimal(h.esai)}/{h.total - h.totObj}
               </dd>
             </div>
           </dl>
@@ -216,7 +230,7 @@ export function FormKoreksi(p: Props) {
               </button>
             </div>
             <div className="mt-1 text-xs text-slate-500">
-              = pembulatan({h.obj + h.esai} ÷ {h.total} × 100)
+              = pembulatan({angkaDesimal(h.obj + h.esai)} ÷ {h.total} × 100)
             </div>
           </div>
           <div>

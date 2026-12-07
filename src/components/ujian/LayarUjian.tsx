@@ -423,7 +423,7 @@ export function LayarUjian(p: Props) {
         <section className="kartu relative overflow-hidden">
           <Watermark nama={p.identitas.nama} nis={p.identitas.nis} />
           <div className={`relative p-4 transition-[filter] duration-150 sm:p-6 ${fokus ? '' : 'blur-xl'}`}>
-            <TampilanSoal soal={soal} isi={jawaban[soal.id]?.isi ?? null} onUbah={(isi, segera) => ubah(soal, isi, segera)} terkunci={!bisaUbah} />
+            <TampilanSoal soal={soal} nomorTampil={idx + 1} isi={jawaban[soal.id]?.isi ?? null} onUbah={(isi, segera) => ubah(soal, isi, segera)} terkunci={!bisaUbah} />
           </div>
           <div className="relative z-20 flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 p-3 sm:p-4">
             <button className="btn-garis" onClick={() => pindah(idx - 1)} disabled={idx === 0}>
@@ -642,9 +642,9 @@ export function PanelNomor({
               key={s.id}
               onClick={() => onPilih(i)}
               className={`angka flex h-11 items-center justify-center rounded-lg border-2 font-heading text-sm font-bold ${cls} ${i === aktif ? 'ring-2 ring-emas ring-offset-2' : ''}`}
-              aria-label={`Soal ${s.nomor}${sudah ? ', sudah dijawab' : ', belum dijawab'}${j?.ragu ? ', ragu-ragu' : ''}`}
+              aria-label={`Soal ${i + 1}${sudah ? ', sudah dijawab' : ', belum dijawab'}${j?.ragu ? ', ragu-ragu' : ''}`}
             >
-              {s.nomor}
+              {i + 1}
             </button>
           );
         })}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { acakDeterministik } from '../src/lib/acak';
+import { acakDeterministik, urutkanSoal } from '../src/lib/acak';
 import { validasiPasswordBaru } from '../src/lib/password';
-import { cekBenar, hitungNilai, validasiNilaiAkhir } from '../src/lib/penilaian';
+import { cekBenar, gantiPoinEsai, hitungNilai, skorSoal, validasiNilaiAkhir, validasiPoinEsai } from '../src/lib/penilaian';
 import { faseSesi, statusKehadiran } from '../src/lib/waktu';
 
 const M = 60_000;
@@ -36,7 +36,7 @@ describe('penilaian (NILAI)', () => {
     expect(cekBenar(soal[1], [21, 22, 23])).toBe(false);
   });
   it('nilai saran = pembulatan(poin ÷ total bobot × 100)', () => {
-    const h = hitungNilai(soal, new Map<number, unknown>([[1, 11], [2, [22, 21]], [3, 'x']]), { '3': 1 });
+    const h = hitungNilai(soal, new Map<number, unknown>([[1, 11], [2, [22, 21]], [3, 'x']]), { '3': 1 }, { pgkParsial: false });
     expect(h.skorObjektif).toBe(3);
     expect(h.nilaiSaran).toBe(80);
   });
@@ -48,12 +48,129 @@ describe('penilaian (NILAI)', () => {
   });
 });
 
+describe('skor sebagian PGK', () => {
+  // 5 opsi, 3 kunci (31, 32, 33), bobot 3.
+  const pgk = { id: 9, nomor: 1, tipe: 'PGK', bobot: 3, opsi: [31, 32, 33, 34, 35].map((id) => ({ id, benar: id <= 33 })) };
+  const pg = { id: 10, nomor: 2, tipe: 'PG', bobot: 1, opsi: [{ id: 41, benar: true }, { id: 42, benar: false }] };
+  const parsial = { pgkParsial: true };
+  const semuaAtauNol = { pgkParsial: false };
+
+  it('bobot × (benar dipilih − salah dipilih) ÷ jumlah kunci, minimal 0', () => {
+    expect(skorSoal(pgk, [31, 32, 33], parsial)).toBe(3);
+    expect(skorSoal(pgk, [31, 32], parsial)).toBe(2);
+    expect(skorSoal(pgk, [31, 32, 34], parsial)).toBe(1);
+    expect(skorSoal(pgk, [31, 34, 35], parsial)).toBe(0);
+    expect(skorSoal(pgk, [34], parsial)).toBe(0);
+    expect(skorSoal(pgk, [], parsial)).toBe(0);
+    expect(skorSoal(pgk, null, parsial)).toBe(0);
+  });
+
+  it('mencentang semua opsi tidak pernah mendapat poin penuh', () => {
+    expect(skorSoal(pgk, [31, 32, 33, 34, 35], parsial)).toBe(1);
+  });
+
+  it('pilihan kembar dihitung sekali', () => {
+    expect(skorSoal(pgk, [31, 31, 32], parsial)).toBe(2);
+  });
+
+  it('tanpa skor sebagian, PGK tetap semua-atau-nol', () => {
+    expect(skorSoal(pgk, [31, 32], semuaAtauNol)).toBe(0);
+    expect(skorSoal(pgk, [33, 32, 31], semuaAtauNol)).toBe(3);
+  });
+
+  it('PG dan esai tidak terpengaruh', () => {
+    expect(skorSoal(pg, 41, parsial)).toBe(1);
+    expect(skorSoal(pg, 42, parsial)).toBe(0);
+    expect(skorSoal({ id: 11, nomor: 3, tipe: 'ESAI', bobot: 2, opsi: [] }, 'teks', parsial)).toBeNull();
+  });
+
+  it('nilai saran memakai skor sebagian', () => {
+    const jawab = new Map<number, unknown>([[9, [31, 32]], [10, 41]]);
+    expect(hitungNilai([pgk, pg], jawab, {}, parsial)).toMatchObject({ skorObjektif: 3, totalObjektif: 4, nilaiSaran: 75 });
+    expect(hitungNilai([pgk, pg], jawab, {}, semuaAtauNol)).toMatchObject({ skorObjektif: 1, nilaiSaran: 25 });
+  });
+
+  it('skor objektif pecahan dibulatkan 2 desimal', () => {
+    const h = hitungNilai([{ ...pgk, bobot: 1 }], new Map<number, unknown>([[9, [31]]]), {}, parsial);
+    expect(h.skorObjektif).toBe(0.33);
+    expect(h.nilaiSaran).toBe(33);
+  });
+});
+
+describe('koreksi esai per nomor', () => {
+  it('mengganti poin satu soal tanpa menyentuh soal lain', () => {
+    expect(gantiPoinEsai('{"7":2,"8":1}', 8, 3)).toEqual({ poinEsai: { '7': 2, '8': 3 }, lama: 1 });
+  });
+
+  it('null mengosongkan poin (belum dinilai); JSON kosong atau rusak dianggap {}', () => {
+    expect(gantiPoinEsai('{"7":2,"8":1}', 8, null)).toEqual({ poinEsai: { '7': 2 }, lama: 1 });
+    expect(gantiPoinEsai(null, 5, 1.5)).toEqual({ poinEsai: { '5': 1.5 }, lama: null });
+    expect(gantiPoinEsai('rusak', 5, 1).poinEsai).toEqual({ '5': 1 });
+  });
+
+  it('poin harus angka 0..bobot (desimal boleh); null = belum dinilai', () => {
+    expect(validasiPoinEsai(null, 4)).toEqual({ ok: true, poin: null });
+    expect(validasiPoinEsai(2.5, 4)).toEqual({ ok: true, poin: 2.5 });
+    expect(validasiPoinEsai(0, 4).ok).toBe(true);
+    expect(validasiPoinEsai(4.5, 4).ok).toBe(false);
+    expect(validasiPoinEsai(-1, 4).ok).toBe(false);
+    expect(validasiPoinEsai('2', 4).ok).toBe(false);
+    expect(validasiPoinEsai(Number.NaN, 4).ok).toBe(false);
+    expect(validasiPoinEsai(undefined, 4).ok).toBe(false);
+  });
+});
+
 describe('pengacakan opsi (SOAL-10)', () => {
   it('sama untuk seed yang sama, berbeda antar siswa', () => {
     const o = [1, 2, 3, 4, 5];
     expect(acakDeterministik(o, 42, 7)).toEqual(acakDeterministik(o, 42, 7));
     const hasil = new Set(Array.from({ length: 10 }, (_, i) => acakDeterministik(o, i * 1000 + 1, 7).join()));
     expect(hasil.size).toBeGreaterThan(3);
+  });
+});
+
+describe('acak urutan soal per jenis', () => {
+  const soal = [
+    { id: 1, tipe: 'ESAI' },
+    { id: 2, tipe: 'PG' },
+    { id: 3, tipe: 'BS' },
+    { id: 4, tipe: 'PG' },
+    { id: 5, tipe: 'PGK' },
+    { id: 6, tipe: 'PG' },
+    { id: 7, tipe: 'BS' },
+    { id: 8, tipe: 'PGK' },
+    { id: 9, tipe: 'ESAI' },
+    { id: 10, tipe: 'PG' },
+  ];
+  const ids = (xs: { id: number }[]) => xs.map((s) => s.id);
+
+  it('tanpa acak, urutan guru dipertahankan', () => {
+    expect(ids(urutkanSoal(soal, 123, false))).toEqual(ids(soal));
+  });
+
+  it('kelompok selalu PG → PGK → BS → ESAI dan tidak ada soal yang hilang', () => {
+    for (const seed of [1, 42, 99_999, 2 ** 31 - 1]) {
+      const hasil = urutkanSoal(soal, seed, true);
+      expect(hasil.map((s) => s.tipe)).toEqual(['PG', 'PG', 'PG', 'PG', 'PGK', 'PGK', 'BS', 'BS', 'ESAI', 'ESAI']);
+      expect(ids(hasil).sort((a, b) => a - b)).toEqual(ids(soal).sort((a, b) => a - b));
+    }
+  });
+
+  it('sama untuk seed yang sama (reload), berbeda antar siswa', () => {
+    expect(ids(urutkanSoal(soal, 777, true))).toEqual(ids(urutkanSoal(soal, 777, true)));
+    const hasil = new Set(Array.from({ length: 20 }, (_, i) => ids(urutkanSoal(soal, i * 1000 + 1, true)).join()));
+    expect(hasil.size).toBeGreaterThan(3);
+  });
+
+  it('menambah soal di satu jenis tidak mengubah urutan jenis lain', () => {
+    const pg = (xs: { id: number; tipe: string }[]) => ids(xs.filter((s) => s.tipe === 'PG'));
+    expect(pg(urutkanSoal([...soal, { id: 11, tipe: 'ESAI' }], 5, true))).toEqual(pg(urutkanSoal(soal, 5, true)));
+  });
+
+  it('jenis tak dikenal tetap ikut, di urutan paling akhir', () => {
+    const hasil = urutkanSoal([...soal, { id: 12, tipe: 'LAIN' }], 9, true);
+    expect(hasil).toHaveLength(11);
+    expect(hasil.at(-1)?.id).toBe(12);
   });
 });
 

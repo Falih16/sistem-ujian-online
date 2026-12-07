@@ -41,6 +41,11 @@ export function isoTanggalWIB(d: Date) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
 }
 
+/** Angka dengan paling banyak 2 desimal dan koma desimal (2,67). Untuk skor yang bisa pecahan: skor sebagian PGK, poin esai. */
+export function angkaDesimal(x: number) {
+  return String(Math.round(x * 100) / 100).replace('.', ',');
+}
+
 export function durasi(detik: number) {
   const s = Math.max(0, Math.round(detik));
   const m = Math.floor(s / 60);

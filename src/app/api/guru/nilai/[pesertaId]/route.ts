@@ -15,6 +15,14 @@ export async function PUT(req: Request, { params }: { params: Promise<{ pesertaI
   }
   if (!p.sesi.ditutupAt) return NextResponse.json({ pesan: 'Koreksi dibuka setelah sesi ditutup.' }, { status: 409 });
   const b = await req.json();
+  // Jangan menimpa perubahan dari tempat lain (mis. koreksi per nomor) sejak halaman ini dimuat.
+  // versi = Nilai.updatedAt saat halaman dimuat, null bila nilai belum pernah disimpan.
+  if (b.versi !== undefined && b.versi !== (p.nilai?.updatedAt.toISOString() ?? null)) {
+    return NextResponse.json(
+      { pesan: 'Nilai siswa ini sudah diubah di tempat lain (mis. koreksi per nomor) sejak halaman dibuka. Muat ulang halaman, periksa, lalu simpan lagi.' },
+      { status: 409 },
+    );
+  }
   const v = validasiNilaiAkhir(b.nilaiAkhir);
   if (!v.ok) return NextResponse.json({ pesan: v.pesan }, { status: 400 });
 
@@ -28,7 +36,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ pesertaI
     poinEsai[k] = n;
   }
   const lama = p.nilai?.nilaiAkhir ?? null;
-  await prisma.nilai.upsert({
+  const tersimpan = await prisma.nilai.upsert({
     where: { pesertaId: id },
     create: { pesertaId: id, poinEsai: JSON.stringify(poinEsai), nilaiAkhir: v.nilai, catatan: b.catatan || null, diisiOleh: a.guru.nama },
     update: { poinEsai: JSON.stringify(poinEsai), nilaiAkhir: v.nilai, catatan: b.catatan || null, diisiOleh: a.guru.nama },
@@ -42,5 +50,5 @@ export async function PUT(req: Request, { params }: { params: Promise<{ pesertaI
     data: { guru: a.guru.nama, lama, baru: v.nilai, poinEsai },
     ctx: konteksDari(req),
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, versi: tersimpan.updatedAt.toISOString() });
 }

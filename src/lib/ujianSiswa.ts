@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { acakDeterministik } from './acak';
+import { acakDeterministik, urutkanSoal } from './acak';
 import { siswaLogin } from './auth';
 import { prisma } from './db';
 import { parseIsi } from './penilaian';
@@ -60,14 +60,18 @@ export function waktuSesi(sesi: { mulai: Date; selesai: Date }, t: Awaited<Retur
   };
 }
 
-/** Soal untuk perangkat siswa: tanpa kunci, opsi PG/PGK diacak per siswa (SOAL-10). */
-export async function soalUntukSiswa(paketId: number, seed: number) {
+/**
+ * Soal untuk perangkat siswa: tanpa kunci, opsi PG/PGK diacak per siswa (SOAL-10).
+ * Bila paket mengaktifkan `acakSoal`, urutan soal juga diacak per siswa di dalam jenisnya (urutkanSoal).
+ * `nomor` tetap nomor asli guru (dipakai log & koreksi); layar siswa menampilkan posisi 1..n.
+ */
+export async function soalUntukSiswa(paket: { id: number; acakSoal: boolean }, seed: number) {
   const soal = await prisma.soal.findMany({
-    where: { paketId },
+    where: { paketId: paket.id },
     orderBy: { nomor: 'asc' },
     include: { opsi: { orderBy: { urutan: 'asc' } } },
   });
-  return soal.map((s) => {
+  return urutkanSoal(soal, seed, paket.acakSoal).map((s) => {
     const opsi = s.opsi.map((o) => ({ id: o.id, teks: o.teks }));
     return {
       id: s.id,

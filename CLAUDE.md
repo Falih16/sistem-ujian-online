@@ -58,14 +58,15 @@ Next.js 15 App Router + Prisma (SQLite, mode WAL) + Tailwind 3. Semua identifier
 - `src/components/ujian/pengelolaSimpan.ts` (kelas `PengelolaSimpan`): antrean jawaban dan peristiwa anti-kecurangan, disalin ke `localStorage` (`ujian-antrean-<pesertaId>`), dikirim dengan debounce dan dicoba ulang saat offline, plus heartbeat ke `/api/ujian/[sesiId]/detak`.
 - `src/lib/jamServer.ts`: jam di perangkat memakai `performance.now()` yang disinkronkan dari `serverNow` di respons API, jadi mengubah jam HP tidak berpengaruh.
 - Endpoint siswa ada di `src/app/api/ujian/[sesiId]/`: `GET` (state), `token`, `mulai`, `jawaban` (PUT, satu item atau `{items: [...]}` dari antrean offline), `peristiwa`, `detak`, `kumpul`.
-- Kunci jawaban tidak pernah dikirim ke perangkat siswa (`soalUntukSiswa()`). Opsi PG/PGK diacak secara deterministik dengan `acakDeterministik(opsi, peserta.seed, soal.id)`, sehingga urutannya tetap sama setelah reload.
+- Kunci jawaban tidak pernah dikirim ke perangkat siswa (`soalUntukSiswa()`). Opsi PG/PGK diacak secara deterministik dengan `acakDeterministik(opsi, peserta.seed, soal.id)`, sehingga urutannya tetap sama setelah reload. Bila `PaketSoal.acakSoal` aktif, `urutkanSoal()` (`src/lib/acak.ts`) juga mengacak urutan soal di dalam jenisnya (PG → PGK → BS → ESAI, salt negatif). Layar siswa menampilkan posisi 1..n, sedangkan log dan koreksi tetap memakai `Soal.nomor` asli.
 
 ### Model data (`prisma/schema.prisma`)
 
 - SQLite tidak punya enum atau tipe Json. Status disimpan sebagai `String`, dengan daftar nilainya di komentar skema (mis. `kehadiran: BELUM | HADIR | TERLAMBAT | TIDAK_HADIR`). Kolom JSON disimpan sebagai string: `Soal.gambar`, `Jawaban.isi` (opsiId, array opsiId, atau teks esai), `Nilai.poinEsai`, `LogAktivitas.data`. Baca `Jawaban.isi` dengan `parseIsi()`.
 - `PesertaSesi` adalah pusat ujian per siswa: kehadiran, jam masuk/kumpul, `seed` pengacakan, jumlah pelanggaran, dan status sirine.
 - Paket soal: `DRAF` → `FINAL`. Soal hanya bisa diubah saat Draf (409 bila Final), dan paket terkunci permanen setelah sesi pertama yang memakainya dimulai (`paketTerkunci()`). Validasi sebelum finalisasi ada di `validasiPaket()` (`src/lib/paket.ts`).
-- Penilaian (`src/lib/penilaian.ts`): `hitungNilai()` menghasilkan nilai saran, dan `validasiNilaiAkhir()` hanya menerima bilangan bulat 0–100. Ekspor Excel ada di `src/lib/excel.ts`, dengan sheet sesuai Lampiran A PRD.
+- Penilaian (`src/lib/penilaian.ts`): `hitungNilai()` menghasilkan nilai saran dari `skorSoal()` per soal (PGK memakai skor sebagian bila `PaketSoal.pgkParsial` aktif: bobot × max(0, (benar dipilih − salah dipilih) ÷ jumlah kunci); `FormKoreksi` menjumlahkan `skor` yang sama dari server), dan `validasiNilaiAkhir()` hanya menerima bilangan bulat 0–100. Ekspor Excel ada di `src/lib/excel.ts`, dengan sheet sesuai Lampiran A PRD.
+- Koreksi esai per nomor (`/guru/koreksi/[sesiId]/nomor/[soalId]`) menyimpan satu poin lewat `PUT /api/guru/nilai/[pesertaId]/esai/[soalId]` (`gantiPoinEsai()`, log `POIN_ESAI_DIUBAH`) tanpa menyentuh poin soal lain. Simpan per siswa (`PUT /api/guru/nilai/[pesertaId]`) mengirim `versi` (= `Nilai.updatedAt` saat halaman dimuat) dan ditolak 409 bila nilai sudah diubah di tempat lain.
 
 ### Log aktivitas
 

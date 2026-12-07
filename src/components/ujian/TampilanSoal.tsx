@@ -2,6 +2,7 @@
 
 import { Calculator, Check, Maximize2, Minus, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Portal } from '@/components/Portal';
 import { HURUF, INSTRUKSI_HITUNGAN, IsiJawaban, SoalSiswa } from './tipe';
 
 const LABEL_TIPE: Record<string, string> = {
@@ -17,18 +18,20 @@ export function srcGambar(nama: string) {
 
 type Props = {
   soal: SoalSiswa;
+  /** Nomor di layar = posisi soal dalam urutan siswa; berbeda dari soal.nomor (nomor asli guru) bila urutan diacak. */
+  nomorTampil?: number;
   isi: IsiJawaban;
   onUbah: (isi: IsiJawaban, segera: boolean) => void;
   terkunci?: boolean;
   blokirTempel?: boolean;
 };
 
-export function TampilanSoal({ soal, isi, onUbah, terkunci = false, blokirTempel = true }: Props) {
+export function TampilanSoal({ soal, nomorTampil, isi, onUbah, terkunci = false, blokirTempel = true }: Props) {
   const [zoom, setZoom] = useState<string | null>(null);
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="font-heading text-lg font-bold text-navy">Soal {soal.nomor}</span>
+        <span className="font-heading text-lg font-bold text-navy">Soal {nomorTampil ?? soal.nomor}</span>
         <span className="lencana bg-slate-100 text-slate-600">{LABEL_TIPE[soal.tipe] ?? soal.tipe}</span>
       </div>
 
@@ -187,6 +190,7 @@ function KolomEsai({
 function ZoomGambar({ src, onTutup }: { src: string; onTutup: () => void }) {
   const [skala, setSkala] = useState(1);
   return (
+    <Portal>
     <div className="fixed inset-0 z-[70] flex flex-col bg-slate-950/95" role="dialog" aria-label="Gambar diperbesar">
       <div className="flex items-center justify-between gap-2 p-3">
         <div className="flex gap-2">
@@ -213,5 +217,6 @@ function ZoomGambar({ src, onTutup }: { src: string; onTutup: () => void }) {
         />
       </div>
     </div>
+    </Portal>
   );
 }

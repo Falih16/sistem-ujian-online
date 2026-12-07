@@ -30,12 +30,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ sesiId:
       toleransi: { edit: k.t.toleransiEditMenit, kumpul: k.t.toleransiKumpulMenit },
     };
     if (k.langkah === 'KONFIRMASI') {
-      const soal = await soalUntukSiswa(k.sesi.paketId, k.peserta.seed);
+      const soal = await soalUntukSiswa(k.sesi.paket, k.peserta.seed);
       return NextResponse.json({ ...base, jumlahSoal: soal.length, adaHitungan: soal.some((s) => s.hitungan) });
     }
     if (k.langkah !== 'KERJAKAN') return NextResponse.json(base);
     // Isi soal hanya dikirim saat sesi berlangsung dan token benar.
-    const soal = await soalUntukSiswa(k.sesi.paketId, k.peserta.seed);
+    const soal = await soalUntukSiswa(k.sesi.paket, k.peserta.seed);
     const jawaban = await jawabanPeserta(k.peserta.id);
     return NextResponse.json({ ...base, soal, jawaban, jumlahSoal: soal.length, adaHitungan: soal.some((s) => s.hitungan) });
   } catch (e) {

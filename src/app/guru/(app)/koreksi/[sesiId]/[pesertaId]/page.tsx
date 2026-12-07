@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { FormKoreksi } from '@/components/guru/FormKoreksi';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { cekBenar, parseIsi } from '@/lib/penilaian';
+import { cekBenar, parseIsi, skorSoal } from '@/lib/penilaian';
 import { rekapKelas } from '@/lib/rekap';
 
 export default async function Koreksi({
@@ -44,6 +44,7 @@ export default async function Koreksi({
         siswa={{ nama: p.siswa.nama, noUrut: p.siswa.noUrut, kelas: p.siswa.kelas.nama, nis: p.siswa.nis }}
         mapel={`${p.sesi.paket.mapel.nama} (${p.sesi.paket.jenisUjian}${p.sesi.tipe === 'SUSULAN' ? ', susulan' : ''})`}
         pelanggaran={p.pelanggaran}
+        pgkParsial={p.sesi.paket.pgkParsial && p.sesi.paket.soal.some((s) => s.tipe === 'PGK')}
         soal={p.sesi.paket.soal.map((s) => {
           const isi = jawab.get(s.id) ?? null;
           return {
@@ -58,11 +59,13 @@ export default async function Koreksi({
             opsi: s.opsi.map((o) => ({ id: o.id, teks: o.teks, benar: o.benar })),
             isi: isi as number | number[] | string | null,
             benar: cekBenar(s, isi),
+            skor: skorSoal(s, isi, p.sesi.paket),
           };
         })}
         poinEsaiAwal={JSON.parse(p.nilai?.poinEsai ?? '{}')}
         nilaiAkhirAwal={p.nilai?.nilaiAkhir ?? null}
         catatanAwal={p.nilai?.catatan ?? ''}
+        versiNilai={p.nilai?.updatedAt.toISOString() ?? null}
         sebelumnya={href(urut[i - 1])}
         berikutnya={href(urut[i + 1])}
         posisi={`${i + 1} dari ${urut.length}`}

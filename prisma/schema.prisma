@@ -106,6 +106,8 @@ model PaketSoal {
   jenisUjian  String // PTS | PAS | PAT | US
   guruId      Int
   status      String      @default("DRAF") // DRAF | FINAL
+  acakSoal    Boolean     @default(false) // acak urutan soal per siswa di dalam jenisnya: PG → PGK → BS → ESAI (urutkanSoal)
+  pgkParsial  Boolean     @default(false) // skor sebagian PGK: bobot × max(0, (benar dipilih − salah dipilih) ÷ jumlah kunci) (skorSoal)
   finalAt     DateTime?
   createdAt   DateTime    @default(now())
   mapel       Mapel       @relation(fields: [mapelId], references: [id])
