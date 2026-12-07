@@ -16,6 +16,7 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { copyFileSync, mkdirSync, readdirSync, rmSync, existsSync } from 'fs';
 import path from 'path';
+import { rekapKehadiran } from '../src/lib/beritaAcara';
 
 try {
   process.loadEnvFile('.env');
@@ -490,7 +491,7 @@ async function main() {
   // ---------- Sesi ujian ----------
   const t = { edit: Number(pengaturan.toleransiEditMenit), kumpul: Number(pengaturan.toleransiKumpulMenit) };
 
-  async function buatSesi(a: { paketId: number; mulai: Date; selesai: Date; token: string; kelasNama: string[]; ditutup?: boolean }) {
+  async function buatSesi(a: { paketId: number; mulai: Date; selesai: Date; token: string; kelasNama: string[]; pengawas: number[]; ditutup?: boolean }) {
     const sesi = await prisma.sesiUjian.create({
       data: {
         paketId: a.paketId,
@@ -500,6 +501,7 @@ async function main() {
         batasTerlambatMenit: 10,
         ditutupAt: a.ditutup ? new Date(a.selesai.getTime() + t.kumpul * MENIT) : null,
         kelas: { create: a.kelasNama.map((k) => ({ kelasId: kelas[k] })) },
+        pengawas: { create: a.pengawas.map((guruId) => ({ guruId })) },
       },
     });
     for (const k of a.kelasNama) {
@@ -516,6 +518,7 @@ async function main() {
     selesai: new Date(T.getTime() + 38 * MENIT),
     token: '482915',
     kelasNama: ['XI IPA 1'],
+    pengawas: [guruBio.id], // guru Biologi mengawasi Sejarah: bisa memantau, tidak bisa membuka soal Sejarah
   });
   await buatSesi({
     paketId: paketBio.id,
@@ -523,9 +526,10 @@ async function main() {
     selesai: new Date(T.getTime() + 100 * MENIT),
     token: '730264',
     kelasNama: ['XI IPA 1'],
+    pengawas: [guruSej.id], // guru Sejarah mengawasi Biologi (mapel yang bukan ajarannya)
   });
   const paketMatX = await prisma.paketSoal.findFirstOrThrow({ where: { judul: 'PAS Matematika Kelas X' } });
-  await buatSesi({ paketId: paketMatX.id, mulai: waktuWIB(1, '07:30'), selesai: waktuWIB(1, '09:00'), token: '159376', kelasNama: ['X IPA 1'] });
+  await buatSesi({ paketId: paketMatX.id, mulai: waktuWIB(1, '07:30'), selesai: waktuWIB(1, '09:00'), token: '159376', kelasNama: ['X IPA 1'], pengawas: [] });
 
   // Sesi Matematika kemarin: sudah ditutup, berisi jawaban.
   const mulaiMat = waktuWIB(-1, '07:30');
@@ -536,9 +540,27 @@ async function main() {
     selesai: selesaiMat,
     token: '615048',
     kelasNama: ['XI IPA 1', 'XI IPS 1'],
+    pengawas: [guruMat.id, guruSej.id],
     ditutup: true,
   });
   await isiHasilMatematika(sesiMat.id, mulaiMat, selesaiMat, paketMat, guruMat.nama);
+
+  // Berita acara sesi Matematika kemarin sudah difinalkan pengawas.
+  const pesertaMat = await prisma.pesertaSesi.findMany({ where: { sesiId: sesiMat.id }, include: { siswa: { include: { kelas: true } } } });
+  const rekapMat = rekapKehadiran(
+    pesertaMat.map((p) => ({ nama: p.siswa.nama, kelas: p.siswa.kelas.nama, noUrut: p.siswa.noUrut, kehadiran: p.kehadiran, jamMasuk: p.jamMasuk, pelanggaran: p.pelanggaran })),
+  );
+  await prisma.beritaAcara.create({
+    data: {
+      sesiId: sesiMat.id,
+      ruang: 'Lab Komputer 1',
+      catatan: 'Ujian berjalan tertib. Satu siswa sempat keluar tab beberapa kali dan sudah ditegur pengawas.',
+      rekap: JSON.stringify(rekapMat),
+      status: 'FINAL',
+      diisiOlehId: guruMat.id,
+      finalAt: new Date(selesaiMat.getTime() + (t.kumpul + 5) * MENIT),
+    },
+  });
 
   console.log('Seed selesai.');
   console.log('Token: Sejarah XI IPA 1 = 482915 · Biologi XI IPA 1 = 730264');

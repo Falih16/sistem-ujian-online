@@ -3,6 +3,7 @@ import { aksesSesiAdmin } from '@/lib/adminApi';
 import { prisma } from '@/lib/db';
 import { GalatApi, jawabGalatApi } from '@/lib/guruApi';
 import { catatLog, konteksDari } from '@/lib/log';
+import { validasiPengawas } from '@/lib/pengawas';
 import { tokenDipakaiSesiLain, tokenUnik } from '@/lib/token';
 
 /** Tindakan admin (PANTAU-04, SESI-04). Setiap tindakan dicatat. */
@@ -53,6 +54,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         await prisma.sesiUjian.update({ where: { id: sesi.id }, data: { token } });
         await catatLog({ ...aktor, kode: 'TOKEN_DIUBAH', data: { admin: admin.username, cara: b.aksi === 'TOKEN_EDIT' ? 'manual' : 'buat ulang', lama: sesi.token, baru: token } });
         return NextResponse.json({ ok: true, token, pesan: `Token diubah menjadi ${token}. Token lama tidak berlaku lagi bagi siswa yang belum masuk.` });
+      }
+      case 'ATUR_PENGAWAS': {
+        const ids = await validasiPengawas(b.pengawasIds);
+        await prisma.$transaction([
+          prisma.pengawasSesi.deleteMany({ where: { sesiId: sesi.id } }),
+          prisma.pengawasSesi.createMany({ data: ids.map((guruId) => ({ sesiId: sesi.id, guruId })) }),
+        ]);
+        const nama = (await prisma.guru.findMany({ where: { id: { in: ids } }, select: { nama: true } })).map((g) => g.nama);
+        await catatLog({ ...aktor, kode: 'PENGAWAS_DIATUR', data: { admin: admin.username, pengawas: nama } });
+        return NextResponse.json({ ok: true, pesan: ids.length ? `Pengawas diatur: ${nama.join(', ')}.` : 'Semua pengawas dilepas dari sesi ini.' });
       }
       default:
         throw new GalatApi(400, 'Aksi tidak dikenal.');

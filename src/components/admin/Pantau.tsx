@@ -73,7 +73,15 @@ const CARA: Record<string, string> = { MANUAL: 'manual', OTOMATIS: 'otomatis', P
 
 type Aksi = { aksi: string; pesertaId?: number; judul: string; isi: string; token?: string };
 
-export function Pantau({ sesiId, info }: { sesiId: number; info: Info }) {
+export type ModePantau = 'ADMIN' | 'PENGAWAS';
+
+/**
+ * Dashboard pemantauan sesi. Mode PENGAWAS (guru pengawas) hanya memantau, melihat token, dan mereset login;
+ * aksi khusus admin (ubah token, paksa kumpul, susulan, ekspor, log) disembunyikan dan juga ditolak di server.
+ */
+export function Pantau({ sesiId, info, mode = 'ADMIN', tambahan }: { sesiId: number; info: Info; mode?: ModePantau; tambahan?: React.ReactNode }) {
+  const admin = mode === 'ADMIN';
+  const baseApi = admin ? `/api/admin/sesi/${sesiId}` : `/api/guru/mengawas/${sesiId}`;
   const [d, setD] = useState<Data | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
   const [kelas, setKelas] = useState('SEMUA');
@@ -92,7 +100,7 @@ export function Pantau({ sesiId, info }: { sesiId: number; info: Info }) {
 
   const muat = useCallback(async () => {
     try {
-      const r = await fetch(`/api/admin/sesi/${sesiId}/pantau`, { cache: 'no-store' });
+      const r = await fetch(`${baseApi}/pantau`, { cache: 'no-store' });
       const j = await r.json();
       if (!r.ok) return setGalat(j.pesan);
       offset.current = Date.parse(j.serverNow) - Date.now();
@@ -108,7 +116,15 @@ export function Pantau({ sesiId, info }: { sesiId: number; info: Info }) {
     } catch {
       setGalat('Gagal memuat data. Mencoba lagi…');
     }
-  }, [sesiId]);
+  }, [baseApi]);
+
+  // Layar token besar menutupi seluruh layar: pastikan bisa ditutup dengan Esc, tidak hanya dengan ketukan.
+  useEffect(() => {
+    if (!tokenBesar) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setTokenBesar(false);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [tokenBesar]);
 
   useEffect(() => {
     muat();
@@ -133,7 +149,7 @@ export function Pantau({ sesiId, info }: { sesiId: number; info: Info }) {
   async function jalankan(a: Aksi) {
     setProses(true);
     try {
-      const r = await fetch(`/api/admin/sesi/${sesiId}/aksi`, {
+      const r = await fetch(`${baseApi}/aksi`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ aksi: a.aksi, pesertaId: a.pesertaId, token: a.token }),
@@ -169,8 +185,8 @@ export function Pantau({ sesiId, info }: { sesiId: number; info: Info }) {
 
   return (
     <>
-      <Link href="/admin/beranda" className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-navy">
-        <ArrowLeft className="h-4 w-4" /> Jadwal
+      <Link href={admin ? '/admin/beranda' : '/guru/mengawas'} className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-navy">
+        <ArrowLeft className="h-4 w-4" /> {admin ? 'Jadwal' : 'Sesi yang saya awasi'}
       </Link>
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
@@ -206,7 +222,7 @@ export function Pantau({ sesiId, info }: { sesiId: number; info: Info }) {
             <button className="btn-garis btn-kecil" onClick={() => setTokenBesar(true)}>
               <Expand className="h-3.5 w-3.5" /> Tampilkan besar
             </button>
-            <div className="flex gap-1">
+            {admin && <div className="flex gap-1">
               <button
                 className="btn-garis btn-kecil flex-1"
                 onClick={() => {
@@ -224,10 +240,12 @@ export function Pantau({ sesiId, info }: { sesiId: number; info: Info }) {
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Baru
               </button>
-            </div>
+            </div>}
           </div>
         </div>
       </div>
+
+      {tambahan}
 
       {!s.paketFinal && (
         <div className="mb-4 flex items-center gap-2 rounded-xl bg-rose-600 p-3 text-sm font-medium text-white">
@@ -297,7 +315,7 @@ export function Pantau({ sesiId, info }: { sesiId: number; info: Info }) {
             <option value="NO">Urut: No. urut</option>
             <option value="PELANGGARAN">Urut: pelanggaran terbanyak</option>
           </select>
-          <div className="ml-auto flex flex-wrap gap-2">
+          {admin && <div className="ml-auto flex flex-wrap gap-2">
             {R.mengerjakan > 0 && (
               <button
                 className="btn-bahaya btn-kecil"
@@ -316,7 +334,7 @@ export function Pantau({ sesiId, info }: { sesiId: number; info: Info }) {
                 <Download className="h-3.5 w-3.5" /> Excel {k.nama}
               </a>
             ))}
-          </div>
+          </div>}
         </div>
         <div className="overflow-x-auto">
           <table className="tabel">
@@ -413,16 +431,16 @@ export function Pantau({ sesiId, info }: { sesiId: number; info: Info }) {
                       >
                         <RotateCcw className="h-3.5 w-3.5" /> Reset
                       </button>
-                      <button
+                      {admin && <button
                         className="btn-garis btn-kecil"
                         disabled={b.status !== 'MENGERJAKAN'}
                         onClick={() => setAksi({ aksi: 'PAKSA_KUMPUL', pesertaId: b.id, judul: `Paksa kumpul ${b.nama}?`, isi: 'Jawaban terakhir yang tersimpan langsung dikumpulkan dan siswa tidak dapat mengubahnya lagi.' })}
                       >
                         <Send className="h-3.5 w-3.5" /> Kumpul
-                      </button>
-                      <Link href={`/admin/log/${b.id}`} className="btn-garis btn-kecil">
+                      </button>}
+                      {admin && <Link href={`/admin/log/${b.id}`} className="btn-garis btn-kecil">
                         <FileClock className="h-3.5 w-3.5" /> Log
-                      </Link>
+                      </Link>}
                     </div>
                   </td>
                 </tr>

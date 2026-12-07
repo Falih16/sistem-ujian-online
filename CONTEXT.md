@@ -82,7 +82,9 @@ Disusun dari README. Centang setelah dilakukan.
 | Grup kelas / angkatan | Pengelompokan kelas (mis. Angkatan XI) yang menjadi cakupan Admin Grup |
 | Admin Utama / Admin Grup | `UTAMA` mengelola semua grup dan Pengaturan; `GRUP` hanya grupnya |
 | Penugasan | Relasi guru, mapel, dan kelas yang diajarnya |
-| Pantau | Dashboard pemantauan sesi untuk admin (polling 5 detik) |
+| Pantau | Dashboard pemantauan sesi untuk admin (polling 5 detik); dipakai juga guru pengawas dalam mode `PENGAWAS` |
+| Pengawas (`PengawasSesi`) | Guru yang ditugaskan admin mengawasi sesi. Hanya pantau, lihat token, reset login, dan isi berita acara; tanpa akses soal |
+| Berita acara (`BeritaAcara`) | Laporan pelaksanaan ujian, satu per sesi. `DRAF` → `FINAL` (hanya setelah sesi ditutup, lalu terkunci) |
 | `Galat*`, `wajib*`, `akses*`, `sapu*` | Error, guard halaman (redirect), guard API, penyapuan terjadwal |
 
 ## Log sesi

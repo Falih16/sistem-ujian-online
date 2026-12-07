@@ -55,7 +55,7 @@ export const LABEL_LOG: Record<string, string> = {
   KUMPUL_MANUAL: 'Dikumpulkan manual',
   KUMPUL_OTOMATIS: 'Dikumpulkan otomatis oleh sistem',
   KUMPUL_PAKSA_ADMIN: 'Dikumpulkan paksa oleh admin',
-  RESET_LOGIN: 'Admin mereset sesi login',
+  RESET_LOGIN: 'Sesi login direset admin/pengawas',
   TOKEN_DIUBAH: 'Token diubah',
   NILAI_DIUBAH: 'Nilai diisi/diubah',
   SESI_DIBUAT: 'Sesi dibuat',
@@ -65,6 +65,9 @@ export const LABEL_LOG: Record<string, string> = {
   PENGATURAN_DIUBAH: 'Pengaturan diubah',
   PASSWORD_DIUBAH: 'Password diubah oleh pemilik akun',
   PASSWORD_DIRESET: 'Password direset admin ke tanggal lahir',
+  PENGAWAS_DIATUR: 'Pengawas sesi diatur',
+  BERITA_ACARA_DISIMPAN: 'Berita acara disimpan',
+  BERITA_ACARA_FINAL: 'Berita acara difinalkan',
 };
 
 export const KODE_PELANGGARAN = new Set(['KELUAR_TAB', 'PRINTSCREEN_TERDETEKSI', 'SIRINE_DIBUNYIKAN', 'KELUAR_LAYAR_PENUH']);

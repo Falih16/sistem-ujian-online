@@ -139,3 +139,24 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Cetak berita acara: hanya lembar yang tercetak, tanpa header aplikasi dan tombol. */
+@media print {
+  .cetak-sembunyi {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff;
+  }
+  main {
+    max-width: none;
+    padding: 0;
+  }
+  .lembar-cetak {
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    max-width: none;
+  }
+}

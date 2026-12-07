@@ -77,6 +77,16 @@ Gambar contoh untuk diunggah guru saat segmen 2 ada di `contoh-gambar/penampang-
 | 7. Koreksi | `/guru` (Guru Matematika) → Koreksi & Nilai → XI IPA 1 → koreksi siswa (nilai saran, poin esai, 85,5 dan 101 ditolak) → Log → Ekspor Excel |
 | 8. Susulan | Admin → sesi Matematika kemarin → **Buat sesi susulan** dari daftar Tidak hadir |
 
+## Guru pengawas (menu Mengawas)
+
+Admin menunjuk satu atau lebih guru sebagai pengawas saat membuat sesi (form sesi / susulan), atau lewat kartu **Pengawas → Atur** di layar Pantau. Pengawas boleh guru mapel lain.
+
+- Menu **Mengawas** di `/guru` berisi sesi yang ditugaskan. Di sana pengawas memantau peserta, melihat token (termasuk tampilan besar), dan mereset login siswa yang pindah perangkat. Paksa kumpul, ubah token, susulan, ekspor Excel, dan log rinci tetap khusus admin, dan ditolak juga di server.
+- Pengawas **tidak** mendapat akses soal. Paket soal hanya bisa dibuka dan diubah oleh guru penyusunnya.
+- **Berita acara**: rekap kehadiran terisi otomatis, pengawas mengisi ruang dan catatan kejadian. Draf bisa disimpan kapan saja. Finalisasi baru bisa dilakukan setelah sesi ditutup, dan setelah final isinya terkunci. Halaman cetak (`/guru/mengawas/<id>/cetak`, `/admin/sesi/<id>/berita-acara`) bisa dicetak atau disimpan sebagai PDF lewat browser.
+
+Data dummy: Guru Sejarah mengawasi sesi Biologi, Guru Biologi mengawasi sesi Sejarah, dan Guru Matematika + Guru Sejarah mengawasi sesi Matematika kemarin, yang berita acaranya sudah Final.
+
 ## Cakupan MVP
 
 Sudah dibangun: AUTH-01..07 dan 09 (captcha gambar buatan server sendiri), satu sesi aktif + reset admin, penyusunan 4 tipe soal + gambar + bobot + soal hitungan, pratinjau, validasi, Draf/Final dan penguncian paket, opsi diacak per siswa (deterministik), sesi + token (otomatis/edit/buat ulang, token lama langsung tidak berlaku), seluruh halaman ujian (UJI-01..15), simpan otomatis + antrean offline + pemulihan setelah reload, aturan waktu dan paksa kumpul di server (berjalan tiap 5 detik, tidak bergantung pada HP siswa), absensi Hadir/Terlambat/Tidak hadir, susulan dengan paket yang sama, anti-kecurangan AMAN-01..10, log + lini masa per siswa, dashboard pemantauan (polling 5 detik, filter, notifikasi pelanggaran ke-3), koreksi + Nilai Akhir + riwayat perubahan, dan ekspor Excel (sheet Rekap Nilai, Ringkasan, Pelanggaran sesuai Lampiran A).

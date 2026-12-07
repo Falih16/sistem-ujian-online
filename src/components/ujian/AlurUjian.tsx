@@ -98,6 +98,7 @@ export function AlurUjian({ sesiId }: { sesiId: number }) {
             setData({ ...data, langkah: 'SELESAI', jamKumpul });
           }}
           onLoginHabis={() => setLoginHabis(true)}
+          onMuatUlang={muat}
         />
       );
     case 'SELESAI':
