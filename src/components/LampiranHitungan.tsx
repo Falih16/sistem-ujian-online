@@ -1,15 +1,20 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, ExternalLink, FileText, Images, Minus, Plus, RotateCw, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FileImage, FileText, Images, Minus, Plus, RotateCw, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { jam, ukuranBerkas } from '@/lib/format';
 import { Portal } from './Portal';
 
 /** Lampiran foto/PDF lembar hitungan siswa, seperti dikirim halaman (LampiranTampil di src/lib/lampiranHitungan.ts). */
-export type Lampiran = { id: number; tipe: string; ukuran: number; createdAt: string };
+export type Lampiran = { id: number; namaAsli: string; mime: string; ukuran: number; createdAt: string };
 
-export const srcLampiran = (id: number) => `/api/hitungan/${id}`;
-const pdf = (l: Lampiran) => l.tipe === 'application/pdf';
+/** File disajikan route staf milik Jo #2 (hak akses diperiksa di sana). */
+export const srcLampiran = (id: number) => `/api/lampiran/${id}`;
+const pdf = (l: Lampiran) => l.mime === 'application/pdf';
+/** HEIC (foto iPhone) belum bisa ditampilkan Chrome/Firefox, jadi hanya disediakan untuk diunduh. */
+const heic = (l: Lampiran) => l.mime === 'image/heic';
+const jenis = (l: Lampiran) => (pdf(l) ? 'PDF' : heic(l) ? 'HEIC' : 'Foto');
+const keterangan = (l: Lampiran) => `${l.namaAsli} · ${jenis(l)} · ${ukuranBerkas(l.ukuran)} · diunggah ${jam(l.createdAt)} WIB`;
 
 /** Gambar mini semua lampiran; klik salah satu untuk membuka penampil. */
 export function DaftarLampiran({ lampiran, kecil = false }: { lampiran: Lampiran[]; kecil?: boolean }) {
@@ -24,12 +29,17 @@ export function DaftarLampiran({ lampiran, kecil = false }: { lampiran: Lampiran
               onClick={() => setBuka(i)}
               className={`block overflow-hidden rounded-lg border border-slate-200 bg-white transition-colors hover:border-navy ${kecil ? 'h-16 w-16' : 'h-24 w-24'}`}
               aria-label={`Perbesar lampiran ${i + 1} dari ${lampiran.length}`}
-              title={`${pdf(l) ? 'PDF' : 'Foto'} · ${ukuranBerkas(l.ukuran)} · diunggah ${jam(l.createdAt)} WIB`}
+              title={keterangan(l)}
             >
               {pdf(l) ? (
                 <span className="flex h-full w-full flex-col items-center justify-center gap-0.5 bg-slate-50 text-rose-700">
                   <FileText className={kecil ? 'h-5 w-5' : 'h-7 w-7'} />
                   <span className="text-[10px] font-bold">PDF</span>
+                </span>
+              ) : heic(l) ? (
+                <span className="flex h-full w-full flex-col items-center justify-center gap-0.5 bg-slate-50 text-sky-700">
+                  <FileImage className={kecil ? 'h-5 w-5' : 'h-7 w-7'} />
+                  <span className="text-[10px] font-bold">HEIC · Unduh</span>
                 </span>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -108,12 +118,10 @@ function PenampilLampiran({ lampiran, awal, onTutup }: { lampiran: Lampiran[]; a
             <span className="font-semibold">
               Lampiran {i + 1} dari {lampiran.length}
             </span>
-            <span className="ml-2 text-slate-300">
-              {pdf(l) ? 'PDF' : 'Foto'} · {ukuranBerkas(l.ukuran)} · diunggah {jam(l.createdAt)} WIB
-            </span>
+            <span className="ml-2 break-all text-slate-300">{keterangan(l)}</span>
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            {!pdf(l) && (
+            {!pdf(l) && !heic(l) && (
               <>
                 <button className="btn btn-kecil bg-white/10 text-white" onClick={() => setSkala((s) => Math.max(0.5, s - 0.5))} aria-label="Perkecil">
                   <Minus className="h-4 w-4" />
@@ -127,8 +135,13 @@ function PenampilLampiran({ lampiran, awal, onTutup }: { lampiran: Lampiran[]; a
                 </button>
               </>
             )}
-            <a href={srcLampiran(l.id)} target="_blank" rel="noopener noreferrer" className="btn btn-kecil bg-white/10 text-white">
-              <ExternalLink className="h-4 w-4" /> Tab baru
+            {!heic(l) && (
+              <a href={srcLampiran(l.id)} target="_blank" rel="noopener noreferrer" className="btn btn-kecil bg-white/10 text-white">
+                <ExternalLink className="h-4 w-4" /> Tab baru
+              </a>
+            )}
+            <a href={srcLampiran(l.id)} download={l.namaAsli} className="btn btn-kecil bg-white/10 text-white">
+              <Download className="h-4 w-4" /> Unduh
             </a>
             <button className="btn btn-kecil bg-white text-slate-900" onClick={onTutup}>
               <X className="h-4 w-4" /> Tutup
@@ -138,6 +151,15 @@ function PenampilLampiran({ lampiran, awal, onTutup }: { lampiran: Lampiran[]; a
         <div className="flex-1 overflow-auto px-3 pb-3 sm:px-14">
           {pdf(l) ? (
             <iframe key={l.id} src={srcLampiran(l.id)} title={`Lampiran ${i + 1} (PDF)`} className="h-full w-full rounded-lg bg-white" />
+          ) : heic(l) ? (
+            <div className="mx-auto mt-10 max-w-md rounded-lg bg-white p-6 text-center text-slate-700">
+              <FileImage className="mx-auto mb-3 h-10 w-10 text-sky-700" />
+              <p className="font-semibold text-slate-900">Foto HEIC (dari iPhone) tidak bisa ditampilkan di browser ini.</p>
+              <p className="mt-1 text-sm">Unduh filenya, lalu buka dengan aplikasi Foto di Windows atau Mac, atau dengan Safari.</p>
+              <a href={srcLampiran(l.id)} download={l.namaAsli} className="btn-primer mt-4 inline-flex">
+                <Download className="h-4 w-4" /> Unduh {l.namaAsli}
+              </a>
+            </div>
           ) : (
             <div className="relative mx-auto" style={{ width: `min(${skala * 100}%, calc(${skala} * (100dvh - 7rem) * ${rasio}))`, aspectRatio: String(rasio) }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}

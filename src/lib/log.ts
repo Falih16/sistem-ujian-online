@@ -61,8 +61,6 @@ export const LABEL_LOG: Record<string, string> = {
   KUMPUL_MANUAL: 'Dikumpulkan manual',
   KUMPUL_OTOMATIS: 'Dikumpulkan otomatis oleh sistem',
   KUMPUL_PAKSA_ADMIN: 'Dikumpulkan paksa oleh admin',
-  HITUNGAN_DIUNGGAH: 'Foto/PDF lembar hitungan diunggah',
-  HITUNGAN_DIHAPUS: 'Foto/PDF lembar hitungan dihapus siswa',
   RESET_LOGIN: 'Sesi login direset admin/pengawas',
   TOKEN_DIUBAH: 'Token diubah',
   NILAI_DIUBAH: 'Nilai diisi/diubah',
