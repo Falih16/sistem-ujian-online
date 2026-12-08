@@ -204,6 +204,10 @@ export async function buatTemplatSoal(): Promise<ArrayBuffer> {
     ['Cara pakai', 'Isi soal di lembar "Soal", satu baris per soal mulai baris 2. Jangan ubah nama kolom di baris 1. Simpan sebagai .xlsx, lalu unggah lewat tombol "Impor Excel" di paket soal.'],
     ['Tipe', 'PG (pilihan ganda, 1 kunci), PGK (pilihan ganda kompleks, minimal 2 kunci), BS (Benar/Salah), atau ESAI.'],
     ['Soal', 'Teks soal. Baris baru di dalam sel boleh (Alt+Enter).'],
+    [
+      'Rumus & format',
+      'Berlaku untuk kolom Soal, Opsi, dan Pedoman. Rumus ditulis di antara tanda $ … $ dengan penulisan LaTeX, mis. $\\frac{1}{2}$ atau $x^2 + 1$; rumus kimia $\\ce{H2O}$. **tebal** dan _miring_. Tanda dolar biasa ditulis \\$. Rumus yang salah tulis ditolak di pratinjau. Tabel lebih mudah dibuat lewat tombol Tabel di editor soal setelah impor.',
+    ],
     ['Opsi A–E', 'PG 2–5 opsi, PGK 3–5 opsi, diisi berurutan mulai Opsi A tanpa kolom kosong di tengah. Kosongkan untuk BS dan ESAI.'],
     ['Kunci', 'PG: satu huruf (mis. B). PGK: beberapa huruf dipisah koma (mis. A,C). BS: Benar atau Salah. ESAI: kosongkan.'],
     ['Bobot', 'Bilangan bulat 1–100. Kosong berarti 1.'],

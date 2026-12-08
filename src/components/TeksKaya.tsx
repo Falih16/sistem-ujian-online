@@ -8,12 +8,14 @@ import { uraiInline, uraiTeksKaya, type Blok, type Inline } from '@/lib/teksKaya
 
 const RATA = { kiri: 'left', tengah: 'center', kanan: 'right' } as const;
 
-function tampilInline(isi: Inline[], ringkas: boolean): ReactNode {
+type Gaya = { ringkas?: boolean; besar?: boolean };
+
+function tampilInline(isi: Inline[], gaya: Gaya): ReactNode {
   return isi.map((n, i) => {
     if (n.jenis === 'teks') return <Fragment key={i}>{n.isi}</Fragment>;
-    if (n.jenis === 'tebal') return <strong key={i}>{tampilInline(n.isi, ringkas)}</strong>;
-    if (n.jenis === 'miring') return <em key={i}>{tampilInline(n.isi, ringkas)}</em>;
-    return <span key={i} dangerouslySetInnerHTML={{ __html: htmlRumus(n.tex, n.blok && !ringkas) }} />;
+    if (n.jenis === 'tebal') return <strong key={i}>{tampilInline(n.isi, gaya)}</strong>;
+    if (n.jenis === 'miring') return <em key={i}>{tampilInline(n.isi, gaya)}</em>;
+    return <span key={i} dangerouslySetInnerHTML={{ __html: htmlRumus(n.tex, n.blok && !gaya.ringkas, gaya.besar) }} />;
   });
 }
 
@@ -30,7 +32,7 @@ function Tabel({ blok }: { blok: Extract<Blok, { jenis: 'tabel' }> }) {
             <tr>
               {blok.judul.map((sel, k) => (
                 <th key={k} style={rata(k)}>
-                  {tampilInline(sel, false)}
+                  {tampilInline(sel, {})}
                 </th>
               ))}
             </tr>
@@ -41,7 +43,7 @@ function Tabel({ blok }: { blok: Extract<Blok, { jenis: 'tabel' }> }) {
             <tr key={b}>
               {baris.map((sel, k) => (
                 <td key={k} style={rata(k)}>
-                  {tampilInline(sel, false)}
+                  {tampilInline(sel, {})}
                 </td>
               ))}
             </tr>
@@ -54,12 +56,12 @@ function Tabel({ blok }: { blok: Extract<Blok, { jenis: 'tabel' }> }) {
 
 /**
  * - bawaan: paragraf dan tabel dalam <div>; beri `whitespace-pre-wrap` lewat className agar baris baru tampil seperti teks biasa.
- * - `inline`: satu <span> tanpa tabel, untuk opsi jawaban.
+ * - `inline`: satu <span> tanpa tabel, untuk opsi jawaban. Rumusnya berukuran tampilan (\displaystyle) agar pecahan terbaca di HP.
  * - `ringkas`: cuplikan satu alur (tabel menjadi "[tabel]", rumus blok tampil di dalam baris), untuk daftar yang dipotong line-clamp.
  */
 export function TeksKaya({ teks, inline = false, ringkas = false, className = '' }: { teks: string; inline?: boolean; ringkas?: boolean; className?: string }) {
   const kelas = `teks-kaya ${className}`.trim();
-  if (inline) return <span className={kelas}>{tampilInline(uraiInline(teks), false)}</span>;
+  if (inline) return <span className={kelas}>{tampilInline(uraiInline(teks), { besar: true })}</span>;
   const blok = uraiTeksKaya(teks);
   if (ringkas) {
     return (
@@ -67,7 +69,7 @@ export function TeksKaya({ teks, inline = false, ringkas = false, className = ''
         {blok.map((b, i) => (
           <Fragment key={i}>
             {i > 0 && ' '}
-            {b.jenis === 'paragraf' ? tampilInline(b.isi, true) : <em className="text-slate-500">[tabel]</em>}
+            {b.jenis === 'paragraf' ? tampilInline(b.isi, { ringkas: true }) : <em className="text-slate-500">[tabel]</em>}
           </Fragment>
         ))}
       </div>
@@ -75,7 +77,7 @@ export function TeksKaya({ teks, inline = false, ringkas = false, className = ''
   }
   return (
     <div className={kelas}>
-      {blok.map((b, i) => (b.jenis === 'paragraf' ? <div key={i}>{tampilInline(b.isi, false)}</div> : <Tabel key={i} blok={b} />))}
+      {blok.map((b, i) => (b.jenis === 'paragraf' ? <div key={i}>{tampilInline(b.isi, {})}</div> : <Tabel key={i} blok={b} />))}
     </div>
   );
 }

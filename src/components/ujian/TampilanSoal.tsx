@@ -3,6 +3,7 @@
 import { Calculator, Check, Maximize2, Minus, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Portal } from '@/components/Portal';
+import { TeksKaya } from '@/components/TeksKaya';
 import { HURUF, INSTRUKSI_HITUNGAN, IsiJawaban, SoalSiswa } from './tipe';
 
 const LABEL_TIPE: Record<string, string> = {
@@ -44,7 +45,7 @@ export function TampilanSoal({ soal, nomorTampil, isi, onUbah, terkunci = false,
         </div>
       )}
 
-      <p className="whitespace-pre-wrap text-[16px] leading-relaxed text-slate-900">{soal.teks}</p>
+      <TeksKaya teks={soal.teks} className="whitespace-pre-wrap text-[16px] leading-relaxed text-slate-900" />
 
       {soal.gambar.length > 0 && (
         <div className="mt-4 grid gap-3">
@@ -96,7 +97,7 @@ export function TampilanSoal({ soal, nomorTampil, isi, onUbah, terkunci = false,
                     >
                       {soal.tipe === 'PGK' && dipilih ? <Check className="h-4 w-4" /> : HURUF[i]}
                     </span>
-                    <span className="flex-1">{o.teks}</span>
+                    <TeksKaya teks={o.teks} inline className="flex-1" />
                   </button>
                 </li>
               );

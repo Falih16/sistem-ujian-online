@@ -33,6 +33,11 @@ describe('rumus (KaTeX)', () => {
     expect(htmlRumus('x^2', true)).toContain('katex-display');
   });
 
+  it('mode besar (untuk opsi jawaban) memakai ukuran tampilan agar pecahan terbaca di HP', () => {
+    expect(htmlRumus('\\frac{1}{2}', false, true)).toContain('displaystyle="true"');
+    expect(htmlRumus('\\frac{1}{2}', false)).not.toContain('displaystyle="true"');
+  });
+
   it('perintah tautan tidak menghasilkan link (trust: false)', () => {
     expect(htmlRumus('\\href{javascript:alert(1)}{x}', false)).not.toMatch(/<a\s|href=/);
   });
@@ -56,6 +61,7 @@ describe('palet tombol rumus', () => {
     const semua = PALET_RUMUS.flatMap((g) => g.isi);
     expect(semua.length).toBeGreaterThan(20);
     for (const c of semua) expect(galatRumus(c.tex), c.label).toBeNull();
+    for (const c of semua) expect(htmlRumus(c.tex, false, true), c.label).not.toContain('katex-error');
   });
 });
 

@@ -80,7 +80,8 @@ Setiap aksi penting memanggil `catatLog({ kode, aktorTipe, ... })` (`src/lib/log
 ### Berkas & tampilan
 
 - Gambar soal disimpan di `data/uploads/` (di-gitignore) dan disajikan oleh `/api/gambar/[nama]`. Nama file divalidasi dengan `namaAman()`. Seed menyalin aset contoh dari `prisma/aset/`. Foto lembar hitungan siswa terpisah di `data/hitungan/` (juga di-gitignore). `demo:reset` tidak menghapus kedua folder ini.
-- Demo harus bisa berjalan **tanpa internet**: font dipasang lokal lewat `@fontsource`, tanpa CDN atau layanan eksternal. Warna Tailwind `navy`/`emas`, dan kelas bersama (`kartu`, `btn`, `btn-primer`, `input`, `tabel`, `lencana`, `mode-ujian`) didefinisikan di `src/app/globals.css`.
+- Teks soal, opsi, dan pedoman memakai format ringkas yang disimpan sebagai teks biasa (aturan di `src/lib/teksKaya.ts`): `**tebal**`, `_miring_`, tabel berpipa dengan baris pemisah `|---|`, rumus `$…$`/`$$…$$` (KaTeX + mhchem untuk `\ce{}`, `src/lib/rumus.ts`), dan `\$` untuk tanda dolar biasa. Tampilkan lewat `<TeksKaya>` (`src/components/TeksKaya.tsx`), jangan `{s.teks}` langsung. Form soal memakai `EditorTeksKaya`/`InputTeksKaya` (toolbar, palet di `src/lib/paletRumus.ts`, pratinjau). Rumus yang salah tulis ditolak saat Final dan impor lewat `masalahRumus()` di `masalahIsiSoal()`.
+- Demo harus bisa berjalan **tanpa internet**: font dipasang lokal lewat `@fontsource`, KaTeX (CSS dan font) dibundel dari npm, tanpa CDN atau layanan eksternal. Warna Tailwind `navy`/`emas`, dan kelas bersama (`kartu`, `btn`, `btn-primer`, `input`, `tabel`, `lencana`, `mode-ujian`) didefinisikan di `src/app/globals.css`.
 
 ## Batasan sebelum demo
 

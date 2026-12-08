@@ -2,6 +2,7 @@ import { AlertTriangle, ArrowLeft, Check } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { JudulHalaman } from '@/components/StafShell';
+import { TeksKaya } from '@/components/TeksKaya';
 import { analisisButir } from '@/lib/analisisButir';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
@@ -134,7 +135,7 @@ export default async function AnalisisButir({ params, searchParams }: { params: 
                     <Metrik label="Daya beda" nilai={b.dayaBeda} kategori={b.kategoriDayaBeda} />
                   </span>
                 </div>
-                <p className="mt-2 line-clamp-2 text-sm text-slate-600">{b.teks}</p>
+                <TeksKaya teks={b.teks} ringkas className="mt-2 line-clamp-2 text-sm text-slate-600" />
                 {b.tipe === 'ESAI' ? (
                   <p className="mt-3 text-sm text-slate-700">
                     {b.kesukaran == null ? 'Belum ada jawaban yang dinilai.' : `Rata-rata poin ${angkaDesimal(b.kesukaran * b.bobot)} dari ${b.bobot}.`} {b.dihitung} dari {hasil.n} jawaban
@@ -146,7 +147,7 @@ export default async function AnalisisButir({ params, searchParams }: { params: 
                       <li key={o.id} className="grid grid-cols-[minmax(0,40%)_1fr_auto] items-center gap-3 text-sm">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <strong className={o.benar ? 'text-emerald-700' : 'text-slate-700'}>{o.label}</strong>
-                          {b.tipe !== 'BS' && <span className="truncate text-slate-500">{o.teks}</span>}
+                          {b.tipe !== 'BS' && <TeksKaya teks={o.teks} inline className="truncate text-slate-500" />}
                           {o.benar && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-label="Kunci" />}
                         </span>
                         <span className="h-2.5 overflow-hidden rounded-full bg-slate-100">

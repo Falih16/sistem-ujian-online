@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Modal } from '@/components/Modal';
+import { TeksKaya } from '@/components/TeksKaya';
 import { srcGambar } from '@/components/ujian/TampilanSoal';
 import { FormSoal, SoalEdit } from './FormSoal';
 import { ImporSoal } from './ImporSoal';
@@ -139,7 +140,7 @@ export function EditorPaket({ paket, soal, validasi }: { paket: Paket; soal: Soa
                   </div>
                 )}
               </div>
-              <p className="mt-3 whitespace-pre-wrap text-[15px]">{s.teks}</p>
+              <TeksKaya teks={s.teks} className="mt-3 whitespace-pre-wrap text-[15px]" />
               {s.gambar.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {s.gambar.map((g) => (
@@ -153,15 +154,16 @@ export function EditorPaket({ paket, soal, validasi }: { paket: Paket; soal: Soa
                   {s.opsi.map((o, i) => (
                     <li key={i} className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm ${o.benar ? 'bg-emerald-50 font-semibold text-emerald-800' : 'bg-slate-50 text-slate-700'}`}>
                       {o.benar ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <span className="w-4 text-center text-xs text-slate-400">{String.fromCharCode(65 + i)}</span>}
-                      {o.teks}
+                      <TeksKaya teks={o.teks} inline />
                     </li>
                   ))}
                 </ul>
               ) : (
                 s.pedoman && (
-                  <p className="mt-3 rounded-lg bg-slate-50 p-2.5 text-sm text-slate-600">
-                    <strong className="text-slate-800">Pedoman (hanya guru):</strong> {s.pedoman}
-                  </p>
+                  <div className="mt-3 rounded-lg bg-slate-50 p-2.5 text-sm text-slate-600">
+                    <strong className="text-slate-800">Pedoman (hanya guru):</strong>
+                    <TeksKaya teks={s.pedoman} className="mt-1 whitespace-pre-wrap" />
+                  </div>
                 )
               )}
             </article>

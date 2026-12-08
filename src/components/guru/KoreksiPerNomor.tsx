@@ -4,6 +4,7 @@ import { Calculator, Check, Loader2, Lock, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { DaftarLampiran, type Lampiran } from '@/components/LampiranHitungan';
+import { TeksKaya } from '@/components/TeksKaya';
 import { srcGambar } from '@/components/ujian/TampilanSoal';
 import { bacaAngkaDesimal, isianAngka, tanggalJam } from '@/lib/format';
 
@@ -90,15 +91,16 @@ export function KoreksiPerNomor({ soal, baris, kunci }: Props) {
           )}
         </div>
         {soal.hitungan && <p className="mt-2 text-xs text-slate-500">Foto lembar hitungan tiap siswa tampil di bawah jawabannya. Klik untuk memperbesar.</p>}
-        <p className="mt-3 whitespace-pre-wrap text-[15px]">{soal.teks}</p>
+        <TeksKaya teks={soal.teks} className="mt-3 whitespace-pre-wrap text-[15px]" />
         {soal.gambar.map((g) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={g} src={srcGambar(g)} alt="" className="mt-2 max-h-48 rounded-lg border border-slate-200 bg-white" />
         ))}
         {soal.pedoman && (
-          <p className="mt-3 rounded-lg bg-slate-50 p-2.5 text-sm text-slate-600">
-            <strong className="text-slate-800">Pedoman:</strong> {soal.pedoman}
-          </p>
+          <div className="mt-3 rounded-lg bg-slate-50 p-2.5 text-sm text-slate-600">
+            <strong className="text-slate-800">Pedoman:</strong>
+            <TeksKaya teks={soal.pedoman} className="mt-1 whitespace-pre-wrap" />
+          </div>
         )}
         {kunci && (
           <p className="mt-4 flex gap-2 rounded-xl bg-slate-800 p-3 text-sm text-white">

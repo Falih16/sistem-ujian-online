@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { DaftarLampiran, type Lampiran, TombolLampiran } from '@/components/LampiranHitungan';
+import { TeksKaya } from '@/components/TeksKaya';
 import { srcGambar } from '@/components/ujian/TampilanSoal';
 import { angkaDesimal, bacaAngkaDesimal, isianAngka, jam, tanggalJam } from '@/lib/format';
 
@@ -198,7 +199,7 @@ export function FormKoreksi(p: Props) {
                   ))}
               </span>
             </div>
-            <p className="mt-3 whitespace-pre-wrap text-[15px]">{s.teks}</p>
+            <TeksKaya teks={s.teks} className="mt-3 whitespace-pre-wrap text-[15px]" />
             {s.gambar.map((g) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={g} src={srcGambar(g)} alt="" className="mt-2 max-h-48 rounded-lg border border-slate-200 bg-white" />
@@ -215,7 +216,7 @@ export function FormKoreksi(p: Props) {
                       }`}
                     >
                       <span className="w-5 font-heading font-bold text-slate-500">{s.tipe === 'BS' ? '' : String.fromCharCode(65 + i)}</span>
-                      <span className="flex-1">{o.teks}</span>
+                      <TeksKaya teks={o.teks} inline className="flex-1" />
                       {dipilih && <span className="lencana bg-slate-800 text-white">Jawaban siswa</span>}
                       {o.benar && <span className="lencana bg-emerald-600 text-white">Kunci</span>}
                     </li>
@@ -235,7 +236,12 @@ export function FormKoreksi(p: Props) {
                   <p className="whitespace-pre-wrap">{typeof s.isi === 'string' && s.isi.trim() ? s.isi : <em className="text-slate-400">Tidak dijawab</em>}</p>
                 </div>
                 {s.hitungan && <FotoHitunganSoal lampiran={p.lampiran} nomor={s.nomor} nomorSiswa={s.nomorSiswa} />}
-                {s.pedoman && <p className="text-sm text-slate-600"><strong>Pedoman:</strong> {s.pedoman}</p>}
+                {s.pedoman && (
+                  <div className="text-sm text-slate-600">
+                    <strong>Pedoman:</strong>
+                    <TeksKaya teks={s.pedoman} className="mt-0.5 whitespace-pre-wrap" />
+                  </div>
+                )}
                 <label className="flex items-center gap-2 text-sm">
                   <span className="font-medium">Poin diperoleh</span>
                   <input

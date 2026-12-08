@@ -18,6 +18,7 @@ export const PALET_RUMUS: { judul: string; isi: TombolRumus[] }[] = [
     judul: 'Dasar',
     isi: [
       tombol('Pecahan', '\\frac{‹a›}{b}'),
+      tombol('Pecahan besar', '\\dfrac{‹a›}{b}'),
       tombol('Akar', '\\sqrt{‹x›}'),
       tombol('Akar pangkat n', '\\sqrt[n]{‹x›}'),
       tombol('Pangkat', '‹x›^{2}'),

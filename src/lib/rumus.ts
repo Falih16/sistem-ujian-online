@@ -11,13 +11,16 @@ const simpanan = new Map<string, string>();
 
 const lolosHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** HTML KaTeX untuk satu rumus. Tidak pernah melempar galat: rumus salah tampil sebagai teks galat (merah) agar halaman tetap jalan. */
-export function htmlRumus(tex: string, blok: boolean): string {
-  const kunci = `${blok ? 'B' : 'I'}${tex}`;
+/**
+ * HTML KaTeX untuk satu rumus. Tidak pernah melempar galat: rumus salah tampil sebagai teks galat (merah) agar halaman tetap jalan.
+ * `besar`: rumus di dalam baris memakai ukuran tampilan (\displaystyle), dipakai untuk opsi jawaban agar pecahan tidak mengecil di HP.
+ */
+export function htmlRumus(tex: string, blok: boolean, besar = false): string {
+  const kunci = `${blok ? 'B' : besar ? 'D' : 'I'}${tex}`;
   let html = simpanan.get(kunci);
   if (html === undefined) {
     try {
-      html = katex.renderToString(tex, { ...OPSI, displayMode: blok, throwOnError: false });
+      html = katex.renderToString(besar && !blok ? `\\displaystyle ${tex}` : tex, { ...OPSI, displayMode: blok, throwOnError: false });
     } catch {
       html = `<span class="katex-error">${lolosHtml(tex)}</span>`;
     }

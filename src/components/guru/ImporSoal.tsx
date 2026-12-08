@@ -4,6 +4,7 @@ import { CheckCircle2, Download, FileSpreadsheet, Loader2, Upload, XCircle } fro
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Modal } from '@/components/Modal';
+import { TeksKaya } from '@/components/TeksKaya';
 
 type Baris = { baris: number; tipe: string; teks: string; kunci: string; bobot: string; masalah: string[]; valid: boolean };
 type Pratinjau = { baris: Baris[]; valid: number };
@@ -124,7 +125,11 @@ export function ImporSoal({ paketId }: { paketId: number }) {
                             <td className="angka text-slate-500">{b.baris}</td>
                             <td>{b.tipe || '—'}</td>
                             <td className="max-w-[260px]">
-                              <span className="line-clamp-2">{b.teks || <em className="text-slate-400">kosong</em>}</span>
+                              {b.teks ? (
+                                <TeksKaya teks={b.teks} ringkas className="line-clamp-2" />
+                              ) : (
+                                <em className="text-slate-400">kosong</em>
+                              )}
                             </td>
                             <td>{b.kunci || '—'}</td>
                             <td className="angka">{b.bobot || '1'}</td>
