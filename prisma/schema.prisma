@@ -182,11 +182,15 @@ model BeritaAcara {
   sesi        SesiUjian @relation(fields: [sesiId], references: [id], onDelete: Cascade)
 }
 
+// Kelas peserta sebuah sesi. Pada sesi Reguler (induk), baris ini juga menyimpan kunci nilai kelas tersebut
+// untuk sesi induk beserta susulannya (src/lib/kunciNilai.ts). Selama terkunci, nilai tidak bisa diubah.
 model SesiKelas {
-  sesiId  Int
-  kelasId Int
-  sesi    SesiUjian @relation(fields: [sesiId], references: [id], onDelete: Cascade)
-  kelas   Kelas     @relation(fields: [kelasId], references: [id])
+  sesiId           Int
+  kelasId          Int
+  nilaiDikunciAt   DateTime?
+  nilaiDikunciOleh String?
+  sesi             SesiUjian @relation(fields: [sesiId], references: [id], onDelete: Cascade)
+  kelas            Kelas     @relation(fields: [kelasId], references: [id])
 
   @@id([sesiId, kelasId])
 }
@@ -211,6 +215,7 @@ model PesertaSesi {
   siswa              Siswa         @relation(fields: [siswaId], references: [id])
   jawaban            Jawaban[]
   nilai              Nilai?
+  lampiran           LampiranHitungan[]
 
   @@unique([sesiId, siswaId])
 }
@@ -237,6 +242,20 @@ model Nilai {
   diisiOleh  String?
   updatedAt  DateTime    @updatedAt
   peserta    PesertaSesi @relation(fields: [pesertaId], references: [id], onDelete: Cascade)
+}
+
+// Foto/PDF lembar hitungan yang diunggah siswa setelah kumpul, selama Pengaturan menitUnggahHitungan sejak jamKumpul
+// (src/lib/aturanHitungan.ts). File ada di data/hitungan/ dan hanya disajikan lewat /api/hitungan/[id] (lampiranBolehDilihat).
+model LampiranHitungan {
+  id        Int         @id @default(autoincrement())
+  pesertaId Int
+  namaFile  String      @unique
+  tipe      String // image/jpeg | image/png | application/pdf (dikenali dari isi file)
+  ukuran    Int // byte
+  createdAt DateTime    @default(now())
+  peserta   PesertaSesi @relation(fields: [pesertaId], references: [id], onDelete: Cascade)
+
+  @@index([pesertaId])
 }
 
 model LogAktivitas {

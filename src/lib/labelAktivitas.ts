@@ -16,5 +16,7 @@ export const LABEL_SINGKAT: Record<string, string> = {
   KUMPUL_MANUAL: 'Kumpul manual',
   KUMPUL_OTOMATIS: 'Kumpul otomatis',
   KUMPUL_PAKSA_ADMIN: 'Dipaksa kumpul',
+  HITUNGAN_DIUNGGAH: 'Unggah foto hitungan',
+  HITUNGAN_DIHAPUS: 'Hapus foto hitungan',
   RESET_LOGIN: 'Login direset',
 };

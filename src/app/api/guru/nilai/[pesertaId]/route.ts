@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { guruLogin } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { kunciNilaiKelas, PESAN_NILAI_TERKUNCI } from '@/lib/kunciNilai';
 import { catatLog, konteksDari } from '@/lib/log';
 import { validasiNilaiAkhir } from '@/lib/penilaian';
 
@@ -14,6 +15,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ pesertaI
     return NextResponse.json({ pesan: 'Tidak berhak menilai siswa ini.' }, { status: 403 });
   }
   if (!p.sesi.ditutupAt) return NextResponse.json({ pesan: 'Koreksi dibuka setelah sesi ditutup.' }, { status: 409 });
+  if (await kunciNilaiKelas(p.sesi, p.siswa.kelasId)) return NextResponse.json({ pesan: PESAN_NILAI_TERKUNCI }, { status: 409 });
   const b = await req.json();
   // Jangan menimpa perubahan dari tempat lain (mis. koreksi per nomor) sejak halaman ini dimuat.
   // versi = Nilai.updatedAt saat halaman dimuat, null bila nilai belum pernah disimpan.

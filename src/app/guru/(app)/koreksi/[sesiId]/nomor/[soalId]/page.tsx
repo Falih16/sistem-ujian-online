@@ -3,8 +3,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { KoreksiPerNomor } from '@/components/guru/KoreksiPerNomor';
 import { JudulHalaman } from '@/components/StafShell';
+import { nomorLayarSiswa } from '@/lib/acak';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { kunciNilaiKelas } from '@/lib/kunciNilai';
+import { lampiranPeserta, type LampiranTampil } from '@/lib/lampiranHitungan';
 import { parseIsi } from '@/lib/penilaian';
 import { rekapKelas } from '@/lib/rekap';
 
@@ -33,12 +36,23 @@ export default async function KoreksiNomor({
   if (!soal) notFound();
 
   const r = await rekapKelas(sesiId, kelasId);
+  const kunci = await kunciNilaiKelas(sesi, kelasId);
   const ikut = r.baris.filter((b) => b.jamMasuk);
   const ids = ikut.map((b) => b.pesertaId);
   const [jawaban, nilai] = await Promise.all([
     prisma.jawaban.findMany({ where: { soalId: soal.id, pesertaId: { in: ids } }, select: { pesertaId: true, isi: true } }),
     prisma.nilai.findMany({ where: { pesertaId: { in: ids } }, select: { pesertaId: true, poinEsai: true } }),
   ]);
+  // Soal hitungan: foto lembar hitungan tiap siswa, dan nomor soal ini di layar/kertas masing-masing bila urutan diacak.
+  const lampiran = soal.hitungan ? await lampiranPeserta(ids) : new Map<number, LampiranTampil[]>();
+  const nomorLayar = new Map<number, number>();
+  if (soal.hitungan && sesi.paket.acakSoal) {
+    const [semuaSoal, seed] = await Promise.all([
+      prisma.soal.findMany({ where: { paketId: sesi.paketId }, orderBy: { nomor: 'asc' }, select: { id: true, tipe: true } }),
+      prisma.pesertaSesi.findMany({ where: { id: { in: ids } }, select: { id: true, seed: true } }),
+    ]);
+    for (const ps of seed) nomorLayar.set(ps.id, nomorLayarSiswa(semuaSoal, ps.seed, true).get(soal.id) ?? soal.nomor);
+  }
   const teks = new Map(jawaban.map((j) => [j.pesertaId, parseIsi(j.isi)]));
   const poin = new Map(nilai.map((n) => [n.pesertaId, (parseIsi(n.poinEsai) as Record<string, unknown> | null)?.[String(soal.id)]]));
   const href = (soalId: number) => `/guru/koreksi/${sesiId}/nomor/${soalId}?kelas=${kelasId}`;
@@ -66,6 +80,7 @@ export default async function KoreksiNomor({
       </nav>
       <KoreksiPerNomor
         key={soal.id}
+        kunci={kunci ? { sejak: kunci.sejak.toISOString(), oleh: kunci.oleh } : null}
         soal={{ id: soal.id, nomor: soal.nomor, teks: soal.teks, gambar: JSON.parse(soal.gambar) as string[], bobot: soal.bobot, hitungan: soal.hitungan, pedoman: soal.pedoman }}
         baris={ikut.map((b) => {
           const isi = teks.get(b.pesertaId);
@@ -78,6 +93,8 @@ export default async function KoreksiNomor({
             susulan: b.tipeSesi === 'SUSULAN',
             jawaban: typeof isi === 'string' ? isi : null,
             poin: typeof p === 'number' ? p : null,
+            lampiran: lampiran.get(b.pesertaId) ?? [],
+            nomorSiswa: nomorLayar.get(b.pesertaId) ?? null,
             terkunci: ditutup ? null : 'Sesi susulan belum ditutup. Koreksi dibuka setelah sesi ditutup.',
             hrefSiswa: `/guru/koreksi/${b.sesiId}/${b.pesertaId}?kelas=${kelasId}&dari=${sesiId}`,
           };

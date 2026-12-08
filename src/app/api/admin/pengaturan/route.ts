@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 import { aksesAdmin } from '@/lib/adminApi';
+import { validasiMenitUnggah } from '@/lib/aturanHitungan';
 import { GalatApi, jawabGalatApi } from '@/lib/guruApi';
 import { catatLog, konteksDari } from '@/lib/log';
 import { setPengaturan } from '@/lib/settings';
 
-/** WAKTU-05: toleransi diatur Admin Utama. Juga sakelar fitur ganti password. Hanya bagian yang dikirim yang diubah. */
+/**
+ * WAKTU-05: toleransi diatur Admin Utama. Juga sakelar fitur ganti password dan lama jendela unggah foto hitungan
+ * (docs/PEMBAGIAN-TUGAS.md Raka #15). Hanya bagian yang dikirim yang diubah.
+ */
 export async function POST(req: Request) {
   try {
     const a = await aksesAdmin();
@@ -25,6 +29,13 @@ export async function POST(req: Request) {
       if (typeof b.gantiPasswordAktif !== 'boolean') throw new GalatApi(400, 'Permintaan tidak valid.');
       await setPengaturan('gantiPasswordAktif', b.gantiPasswordAktif);
       diubah.gantiPasswordAktif = b.gantiPasswordAktif;
+    }
+
+    if (b.menitUnggahHitungan !== undefined) {
+      const v = validasiMenitUnggah(b.menitUnggahHitungan);
+      if (!v.ok) throw new GalatApi(400, v.pesan);
+      await setPengaturan('menitUnggahHitungan', v.menit);
+      diubah.menitUnggahHitungan = v.menit;
     }
 
     if (Object.keys(diubah).length === 0) throw new GalatApi(400, 'Tidak ada pengaturan yang diubah.');

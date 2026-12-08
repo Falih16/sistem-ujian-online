@@ -2,10 +2,15 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FormKoreksi } from '@/components/guru/FormKoreksi';
+import { nomorLayarSiswa } from '@/lib/acak';
+import { batasUnggah } from '@/lib/aturanHitungan';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { kunciNilaiKelas } from '@/lib/kunciNilai';
+import { lampiranPeserta } from '@/lib/lampiranHitungan';
 import { cekBenar, parseIsi, skorSoal } from '@/lib/penilaian';
 import { rekapKelas } from '@/lib/rekap';
+import { getPengaturan } from '@/lib/settings';
 
 export default async function Koreksi({
   params,
@@ -33,6 +38,11 @@ export default async function Koreksi({
   const i = urut.findIndex((b) => b.pesertaId === p.id);
   const href = (b?: (typeof urut)[number]) => (b ? `/guru/koreksi/${b.sesiId}/${b.pesertaId}?kelas=${p.siswa.kelasId}&dari=${dari}` : null);
   const jawab = new Map(p.jawaban.map((j) => [j.soalId, parseIsi(j.isi)]));
+  const kunci = await kunciNilaiKelas(p.sesi, p.siswa.kelasId);
+  const [lampiran, t] = await Promise.all([lampiranPeserta([p.id]), getPengaturan()]);
+  const batasFoto = p.jamMasuk ? batasUnggah(p.jamKumpul, t.menitUnggahHitungan) : null;
+  // Nomor yang dilihat siswa (dan ditulis di kertas hitungannya) bila urutan soal diacak.
+  const nomorLayar = p.sesi.paket.acakSoal ? nomorLayarSiswa(p.sesi.paket.soal, p.seed, true) : null;
 
   return (
     <>
@@ -60,12 +70,16 @@ export default async function Koreksi({
             isi: isi as number | number[] | string | null,
             benar: cekBenar(s, isi),
             skor: skorSoal(s, isi, p.sesi.paket),
+            nomorSiswa: nomorLayar?.get(s.id) ?? null,
           };
         })}
         poinEsaiAwal={JSON.parse(p.nilai?.poinEsai ?? '{}')}
         nilaiAkhirAwal={p.nilai?.nilaiAkhir ?? null}
         catatanAwal={p.nilai?.catatan ?? ''}
         versiNilai={p.nilai?.updatedAt.toISOString() ?? null}
+        terkunci={kunci ? { sejak: kunci.sejak.toISOString(), oleh: kunci.oleh } : null}
+        lampiran={lampiran.get(p.id) ?? []}
+        unggahSampai={batasFoto && batasFoto > new Date() ? batasFoto.toISOString() : null}
         sebelumnya={href(urut[i - 1])}
         berikutnya={href(urut[i + 1])}
         posisi={`${i + 1} dari ${urut.length}`}

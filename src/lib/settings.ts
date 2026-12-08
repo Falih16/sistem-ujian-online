@@ -9,6 +9,8 @@ export type Pengaturan = {
   batasTerlambatDefault: number;
   /** Fitur ganti password oleh siswa/guru/admin dan reset password oleh admin. */
   gantiPasswordAktif: boolean;
+  /** Lama jendela unggah foto/PDF lembar hitungan sejak siswa mengumpulkan (menit); 0 = nonaktif (src/lib/aturanHitungan.ts). */
+  menitUnggahHitungan: number;
 };
 
 const DEFAULTS: Pengaturan = {
@@ -19,6 +21,7 @@ const DEFAULTS: Pengaturan = {
   toleransiKumpulMenit: 15,
   batasTerlambatDefault: 10,
   gantiPasswordAktif: false,
+  menitUnggahHitungan: 15,
 };
 
 export async function getPengaturan(): Promise<Pengaturan> {
@@ -32,6 +35,7 @@ export async function getPengaturan(): Promise<Pengaturan> {
     toleransiKumpulMenit: Number(map.toleransiKumpulMenit ?? DEFAULTS.toleransiKumpulMenit),
     batasTerlambatDefault: Number(map.batasTerlambatDefault ?? DEFAULTS.batasTerlambatDefault),
     gantiPasswordAktif: map.gantiPasswordAktif != null ? map.gantiPasswordAktif === '1' : DEFAULTS.gantiPasswordAktif,
+    menitUnggahHitungan: Number(map.menitUnggahHitungan ?? DEFAULTS.menitUnggahHitungan),
   };
 }
 

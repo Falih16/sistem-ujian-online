@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { acakDeterministik, urutkanSoal } from '../src/lib/acak';
+import { bacaAngkaDesimal, isianAngka } from '../src/lib/format';
 import { validasiPasswordBaru } from '../src/lib/password';
 import { cekBenar, gantiPoinEsai, hitungNilai, skorSoal, validasiNilaiAkhir, validasiPoinEsai } from '../src/lib/penilaian';
 import { faseSesi, statusKehadiran } from '../src/lib/waktu';
@@ -117,6 +118,25 @@ describe('koreksi esai per nomor', () => {
     expect(validasiPoinEsai('2', 4).ok).toBe(false);
     expect(validasiPoinEsai(Number.NaN, 4).ok).toBe(false);
     expect(validasiPoinEsai(undefined, 4).ok).toBe(false);
+  });
+});
+
+describe('isian angka desimal guru', () => {
+  it('koma dan titik desimal sama-sama diterima', () => {
+    expect(bacaAngkaDesimal('1,5')).toBe(1.5);
+    expect(bacaAngkaDesimal('1.5')).toBe(1.5);
+    expect(bacaAngkaDesimal(' 2 ')).toBe(2);
+    expect(bacaAngkaDesimal('')).toBeNull();
+  });
+
+  it('isian rusak menjadi NaN, bukan 0 atau angka lain', () => {
+    for (const t of ['1,2,3', '1.', ',5', '1..5', '-1', 'abc']) expect(bacaAngkaDesimal(t)).toBeNaN();
+  });
+
+  it('nilai awal kolom tidak dibulatkan, jadi menyimpan ulang tidak mengubah nilai', () => {
+    expect(isianAngka(1.5)).toBe('1,5');
+    expect(isianAngka(2)).toBe('2');
+    expect(bacaAngkaDesimal(isianAngka(1.234))).toBe(1.234);
   });
 });
 

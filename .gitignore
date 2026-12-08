@@ -9,6 +9,7 @@ data/*.db-wal
 data/*.db-shm
 data/uploads/*
 !data/uploads/.gitkeep
+data/hitungan/
 certificates
 certs/*.pem
 .claude/settings.local.json

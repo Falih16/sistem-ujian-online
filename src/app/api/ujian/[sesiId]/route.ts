@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { batasUnggah, MAKS_LAMPIRAN } from '@/lib/aturanHitungan';
+import { adaSoalHitungan, lampiranPeserta } from '@/lib/lampiranHitungan';
 import { jawabanPeserta, jawabGalat, konteksUjian, soalUntukSiswa, waktuSesi } from '@/lib/ujianSiswa';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +30,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ sesiId:
       pelanggaran: k.peserta.pelanggaran,
       adaHitungan: false,
       toleransi: { edit: k.t.toleransiEditMenit, kumpul: k.t.toleransiKumpulMenit },
+      menitUnggahHitungan: k.t.menitUnggahHitungan,
     };
+    if (k.langkah === 'SELESAI') {
+      // Jendela unggah foto lembar hitungan (aturanHitungan.ts); server tetap memeriksa ulang saat unggah.
+      const adaHitungan = await adaSoalHitungan(k.sesi.paketId);
+      if (!adaHitungan) return NextResponse.json(base);
+      const batas = k.peserta.jamMasuk ? batasUnggah(k.peserta.jamKumpul, k.t.menitUnggahHitungan) : null;
+      const lampiran = (await lampiranPeserta([k.peserta.id])).get(k.peserta.id) ?? [];
+      return NextResponse.json({ ...base, adaHitungan, unggah: { batas: batas?.toISOString() ?? null, maks: MAKS_LAMPIRAN, lampiran } });
+    }
     if (k.langkah === 'KONFIRMASI') {
       const soal = await soalUntukSiswa(k.sesi.paket, k.peserta.seed);
       return NextResponse.json({ ...base, jumlahSoal: soal.length, adaHitungan: soal.some((s) => s.hitungan) });

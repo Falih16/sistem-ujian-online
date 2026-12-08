@@ -38,6 +38,14 @@ export function urutkanSoal<T extends { tipe: string }>(soal: T[], seed: number,
   return [...terurut, ...soal.filter((s) => !URUTAN_JENIS.includes(s.tipe))];
 }
 
+/**
+ * Nomor yang dilihat siswa (posisi 1..n dalam urutannya) untuk tiap soal: Map id soal → nomor di layar.
+ * Dipakai halaman koreksi agar guru bisa mencocokkan nomor yang ditulis siswa di kertas/foto hitungan. `soal` urut menurut nomor guru.
+ */
+export function nomorLayarSiswa<T extends { id: number; tipe: string }>(soal: T[], seed: number, acak: boolean) {
+  return new Map(urutkanSoal(soal, seed, acak).map((s, i) => [s.id, i + 1]));
+}
+
 export function seedAcak() {
   return Math.floor(Math.random() * 2 ** 31);
 }

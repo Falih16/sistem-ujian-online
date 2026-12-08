@@ -1,6 +1,6 @@
 import { AlertTriangle, Clock, Edit3, LogOut, Siren } from 'lucide-react';
 import { prisma } from '@/lib/db';
-import { angkaDesimal, durasi, jam, LABEL_KEHADIRAN, LABEL_CARA_KUMPUL, tanggalPendek } from '@/lib/format';
+import { angkaDesimal, durasi, jam, LABEL_KEHADIRAN, LABEL_CARA_KUMPUL, tanggalPendek, ukuranBerkas } from '@/lib/format';
 import { KODE_PELANGGARAN, LABEL_LOG } from '@/lib/log';
 
 const WARNA: Record<string, string> = {
@@ -19,6 +19,8 @@ const WARNA: Record<string, string> = {
   KUMPUL_MANUAL: 'bg-emerald-600',
   KUMPUL_OTOMATIS: 'bg-emerald-600',
   KUMPUL_PAKSA_ADMIN: 'bg-emerald-600',
+  HITUNGAN_DIUNGGAH: 'bg-emerald-500',
+  HITUNGAN_DIHAPUS: 'bg-slate-400',
 };
 
 function rincian(kode: string, data: Record<string, unknown>) {
@@ -39,6 +41,9 @@ function rincian(kode: string, data: Record<string, unknown>) {
   if (kode === 'POIN_ESAI_DIUBAH') {
     const poin = (v: unknown) => (typeof v === 'number' ? angkaDesimal(v) : '—');
     b.push(`poin ${poin(data.lama)} → ${poin(data.baru)} oleh ${data.guru}`);
+  }
+  if ((kode === 'HITUNGAN_DIUNGGAH' || kode === 'HITUNGAN_DIHAPUS') && typeof data.ukuran === 'number') {
+    b.push(`${data.tipe === 'application/pdf' ? 'PDF' : 'Foto'} · ${ukuranBerkas(data.ukuran)}`);
   }
   if (data.alasan) b.push(String(data.alasan));
   if (data.jenis) b.push(String(data.jenis));

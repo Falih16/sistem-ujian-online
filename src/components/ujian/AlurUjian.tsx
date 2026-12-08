@@ -9,7 +9,8 @@ import { Lambang } from '@/components/Logo';
 import { formatSisa, jamServerSekarang, sinkronJam } from '@/lib/jamServer';
 import { bukaIzinSuara } from '@/lib/sirine';
 import { Identitas, LayarUjian } from './LayarUjian';
-import { INSTRUKSI_HITUNGAN, JawabanSiswa, SoalSiswa } from './tipe';
+import { InfoUnggah, INSTRUKSI_HITUNGAN, JawabanSiswa, SoalSiswa } from './tipe';
+import { UnggahHitungan } from './UnggahHitungan';
 
 type Data = {
   serverNow: string;
@@ -23,8 +24,12 @@ type Data = {
   jumlahSoal?: number;
   adaHitungan: boolean;
   toleransi: { edit: number; kumpul: number };
+  /** Lama jendela unggah foto lembar hitungan setelah kumpul (menit); 0 = nonaktif. */
+  menitUnggahHitungan: number;
   soal?: SoalSiswa[];
   jawaban?: Record<string, JawabanSiswa>;
+  /** Hanya pada langkah SELESAI untuk paket bersoal hitungan. */
+  unggah?: InfoUnggah;
 };
 
 const fmtJam = (iso: string, detik = false) =>
@@ -91,11 +96,14 @@ export function AlurUjian({ sesiId }: { sesiId: number }) {
           soal={data.soal ?? []}
           jawabanAwal={data.jawaban ?? {}}
           pelanggaranAwal={data.pelanggaran}
+          menitUnggahHitungan={data.menitUnggahHitungan}
           onSelesai={(jamKumpul) => {
             try {
               localStorage.removeItem(`ujian-antrean-${data.pesertaId}`);
             } catch {}
             setData({ ...data, langkah: 'SELESAI', jamKumpul });
+            // Ambil state SELESAI dari server: jendela unggah foto hitungan dihitung dari jamKumpul yang tercatat di sana.
+            void muat();
           }}
           onLoginHabis={() => setLoginHabis(true)}
           onMuatUlang={muat}
@@ -117,6 +125,7 @@ export function AlurUjian({ sesiId }: { sesiId: number }) {
                 Waktu kumpul: <strong className="angka font-mono text-slate-900">{fmtJam(data.jamKumpul, true)} WIB</strong>
               </p>
             )}
+            {data.unggah && (data.unggah.batas || data.unggah.lampiran.length > 0) && <UnggahHitungan sesiId={sesiId} info={data.unggah} />}
             <p className="mt-3 text-xs text-slate-500">Nilai tidak ditampilkan kepada siswa. Terima kasih telah mengerjakan dengan jujur.</p>
             <button className="btn-primer mt-6 w-full" onClick={() => router.push('/ujian')}>
               <ArrowLeft className="h-4 w-4" /> Kembali ke beranda
@@ -347,7 +356,10 @@ function Konfirmasi({ data, sesiId, onMulai }: { data: Data; sesiId: number; onM
         <div className="mt-4 flex gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <Calculator className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            <strong>Ada soal hitungan.</strong> {INSTRUKSI_HITUNGAN} Kertas coretan dikumpulkan kepada pengawas.
+            <strong>Ada soal hitungan.</strong> {INSTRUKSI_HITUNGAN}{' '}
+            {data.menitUnggahHitungan > 0
+              ? `Setelah mengumpulkan jawaban, Anda punya ${data.menitUnggahHitungan} menit untuk memotret kertas coretan dan mengunggahnya, lalu serahkan kertasnya kepada pengawas.`
+              : 'Kertas coretan dikumpulkan kepada pengawas.'}
           </p>
         </div>
       )}

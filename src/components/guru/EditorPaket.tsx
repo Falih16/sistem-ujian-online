@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { srcGambar } from '@/components/ujian/TampilanSoal';
 import { FormSoal, SoalEdit } from './FormSoal';
+import { ImporSoal } from './ImporSoal';
 import { Pratinjau } from './Pratinjau';
 
 type Paket = { id: number; judul: string; mapel: string; tingkat: string; jenisUjian: string; status: string; acakSoal: boolean; pgkParsial: boolean; terkunci: boolean; jumlahSesi: number };
@@ -85,6 +86,7 @@ export function EditorPaket({ paket, soal, validasi }: { paket: Paket; soal: Soa
           <button className="btn-garis" onClick={() => setPratinjau(true)} disabled={!soal.length}>
             <Eye className="h-4 w-4" /> Pratinjau tampilan siswa
           </button>
+          {!final && <ImporSoal paketId={paket.id} />}
           {!final && (
             <button className="btn-primer" onClick={() => setEdit('baru')}>
               <Plus className="h-4 w-4" /> Tambah soal

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { guruLogin } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { kunciNilaiKelas, PESAN_NILAI_TERKUNCI } from '@/lib/kunciNilai';
 import { catatLog, konteksDari } from '@/lib/log';
 import { gantiPoinEsai, validasiPoinEsai } from '@/lib/penilaian';
 
@@ -21,6 +22,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     return NextResponse.json({ pesan: 'Tidak berhak menilai siswa ini.' }, { status: 403 });
   }
   if (!p.sesi.ditutupAt) return NextResponse.json({ pesan: 'Koreksi dibuka setelah sesi ditutup.' }, { status: 409 });
+  if (await kunciNilaiKelas(p.sesi, p.siswa.kelasId)) return NextResponse.json({ pesan: PESAN_NILAI_TERKUNCI }, { status: 409 });
   const soal = await prisma.soal.findFirst({ where: { id: Number(soalId), paketId: p.sesi.paketId, tipe: 'ESAI' } });
   if (!soal) return NextResponse.json({ pesan: 'Soal esai tidak ditemukan di paket ini.' }, { status: 404 });
   const b = await req.json().catch(() => null);

@@ -133,6 +133,8 @@ async function main() {
     batasTerlambatDefault: '10',
     // Fitur ganti password dimatikan untuk demo; Admin Utama dapat menyalakannya di menu Pengaturan.
     gantiPasswordAktif: '0',
+    // Jendela unggah foto lembar hitungan setelah siswa mengumpulkan (menit); 0 = nonaktif.
+    menitUnggahHitungan: '15',
   };
   for (const [kunci, nilai] of Object.entries(pengaturan)) await prisma.pengaturan.create({ data: { kunci, nilai } });
 

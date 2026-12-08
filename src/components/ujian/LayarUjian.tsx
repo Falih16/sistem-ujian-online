@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  Calculator,
   ChevronLeft,
   ChevronRight,
   CloudOff,
@@ -46,6 +47,8 @@ type Props = {
   soal: SoalSiswa[];
   jawabanAwal: Record<string, JawabanSiswa>;
   pelanggaranAwal: number;
+  /** Lama jendela unggah foto lembar hitungan setelah kumpul (menit); 0 = nonaktif. Hanya untuk pengingat di dialog kumpul. */
+  menitUnggahHitungan?: number;
   onSelesai: (jamKumpul: string) => void;
   onLoginHabis: () => void;
   /** Ambil ulang state ujian dari server (dipakai bila konfirmasi kumpul otomatis tak kunjung datang). */
@@ -486,6 +489,11 @@ export function LayarUjian(p: Props) {
         <Modal label="Konfirmasi kumpul" onTutup={() => !mengumpulkan && setKonfirmasiKumpul(false)}>
           <h3 className="text-lg font-bold">Kumpulkan jawaban?</h3>
           <p className="mt-1 text-sm text-slate-600">Setelah dikumpulkan, jawaban tidak dapat diubah lagi.</p>
+          {(p.menitUnggahHitungan ?? 0) > 0 && p.soal.some((s) => s.hitungan) && (
+            <p className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-2.5 text-sm text-amber-900">
+              <Calculator className="mt-0.5 h-4 w-4 shrink-0" /> Setelah ini Anda punya {p.menitUnggahHitungan} menit untuk memotret dan mengunggah lembar hitungan.
+            </p>
+          )}
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className={`rounded-xl p-3 ${belum ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
               <div className="angka font-heading text-2xl font-bold">{belum}</div>
