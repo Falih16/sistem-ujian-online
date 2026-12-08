@@ -1,6 +1,7 @@
 import { AlertTriangle, Clock, Edit3, LogOut, Siren } from 'lucide-react';
 import { prisma } from '@/lib/db';
 import { angkaDesimal, durasi, jam, LABEL_KEHADIRAN, LABEL_CARA_KUMPUL, tanggalPendek, ukuranBerkas } from '@/lib/format';
+import { objekJson } from '@/lib/kolomJson';
 import { KODE_PELANGGARAN, LABEL_LOG } from '@/lib/log';
 
 const WARNA: Record<string, string> = {
@@ -132,7 +133,7 @@ export async function LogTimeline({ pesertaId }: { pesertaId: number }) {
         </h3>
         <ol className="relative border-l-2 border-slate-200 pl-5">
           {logs.map((l) => {
-            const data = JSON.parse(l.data) as Record<string, unknown>;
+            const data = objekJson(l.data);
             const langgar = KODE_PELANGGARAN.has(l.kode);
             return (
               <li key={l.id} className="relative pb-3">

@@ -49,3 +49,17 @@ export function nomorLayarSiswa<T extends { id: number; tipe: string }>(soal: T[
 export function seedAcak() {
   return Math.floor(Math.random() * 2 ** 31);
 }
+
+/**
+ * Acak urutan soal per siswa, hanya di dalam kelompok tipe yang sama (Jo #1).
+ * Posisi setiap tipe tidak berubah: posisi yang tadinya PG tetap diisi soal PG, dan seterusnya,
+ * sehingga tidak ada soal yang pindah kelompok dan susunan kelompok tetap seperti yang disusun guru.
+ * Deterministik per seed, jadi urutannya sama setelah reload.
+ */
+export function acakPerTipe<T extends { tipe: string }>(soal: T[], seed: number): T[] {
+  const perTipe = new Map<string, T[]>();
+  for (const s of soal) perTipe.set(s.tipe, [...(perTipe.get(s.tipe) ?? []), s]);
+  // Salt negatif agar tidak sama dengan salt pengacakan opsi (memakai id soal yang selalu positif).
+  const teracak = new Map([...perTipe].map(([tipe, daftar], i) => [tipe, acakDeterministik(daftar, seed, -(i + 1))]));
+  return soal.map((s) => teracak.get(s.tipe)!.shift()!);
+}

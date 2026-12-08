@@ -3,7 +3,7 @@ import { acakDeterministik, urutkanSoal } from '../src/lib/acak';
 import { bacaAngkaDesimal, isianAngka } from '../src/lib/format';
 import { validasiPasswordBaru } from '../src/lib/password';
 import { cekBenar, gantiPoinEsai, hitungNilai, skorSoal, validasiNilaiAkhir, validasiPoinEsai } from '../src/lib/penilaian';
-import { faseSesi, statusKehadiran } from '../src/lib/waktu';
+import { batasKumpul, batasSelesaiUntukTutup, faseSesi, statusKehadiran } from '../src/lib/waktu';
 
 const M = 60_000;
 const t = { toleransiEditMenit: 1, toleransiKumpulMenit: 15 };
@@ -22,6 +22,20 @@ describe('aturan waktu (WAKTU)', () => {
   it('kehadiran: hadir sampai batas, lewat batas terlambat', () => {
     expect(statusKehadiran(mulai, 10, new Date(mulai.getTime() + 10 * M))).toBe('HADIR');
     expect(statusKehadiran(mulai, 10, new Date(mulai.getTime() + 10 * M + 1000))).toBe('TERLAMBAT');
+  });
+});
+
+describe('penyapuan sesi oleh penjadwal (WAKTU-03)', () => {
+  const now = new Date('2026-11-28T10:00:00+07:00');
+  it('batas selesai memakai toleransi kumpul, bukan toleransi edit', () => {
+    expect(batasSelesaiUntukTutup(now, t).getTime()).toBe(now.getTime() - 15 * M);
+    expect(batasSelesaiUntukTutup(now, { toleransiEditMenit: 1, toleransiKumpulMenit: 3 }).getTime()).toBe(now.getTime() - 3 * M);
+  });
+  it('sesi ditutup tepat saat batas kumpul tercapai, belum sebelumnya', () => {
+    const t3 = { toleransiEditMenit: 1, toleransiKumpulMenit: 3 };
+    const batas = batasSelesaiUntukTutup(now, t3);
+    expect(batasKumpul(batas, t3).getTime() <= now.getTime()).toBe(true);
+    expect(batasKumpul(new Date(batas.getTime() + 1), t3).getTime() > now.getTime()).toBe(true);
   });
 });
 

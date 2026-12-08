@@ -1,0 +1,44 @@
+import { adminLogin, guruLogin } from '@/lib/auth';
+import { prisma } from '@/lib/db';
+import { GalatApi, jawabGalatApi } from '@/lib/guruApi';
+import { bacaLampiran } from '@/lib/penyimpanan';
+import { responsLampiran } from '@/lib/unggahFoto';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * File lembar hitungan siswa untuk staf (Jo #2): admin yang cakupan grupnya meliputi sesi itu,
+ * guru pengawas sesi itu, atau guru pemilik paket sesi itu. File tidak pernah disajikan publik.
+ */
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const id = Number((await params).id);
+    const lampiran = Number.isInteger(id)
+      ? await prisma.lampiranHitungan.findUnique({
+          where: { id },
+          include: {
+            peserta: {
+              select: {
+                sesi: { select: { id: true, paket: { select: { guruId: true } }, kelas: { select: { kelas: { select: { grupId: true } } } }, pengawas: { select: { guruId: true } } } },
+              },
+            },
+          },
+        })
+      : null;
+
+    const [admin, guru] = await Promise.all([adminLogin(), guruLogin()]);
+    if (!admin && !guru) throw new GalatApi(401, 'Harus login sebagai admin atau guru.');
+    if (!lampiran) throw new GalatApi(404, 'File tidak ditemukan.');
+
+    const sesi = lampiran.peserta.sesi;
+    const bolehAdmin = !!admin && sesi.kelas.some((k) => admin.grupIds.includes(k.kelas.grupId));
+    const bolehGuru = !!guru && (sesi.paket.guruId === guru.guru.id || sesi.pengawas.some((p) => p.guruId === guru.guru.id));
+    if (!bolehAdmin && !bolehGuru) throw new GalatApi(403, 'Anda tidak berhak melihat file ini.');
+
+    const isi = await bacaLampiran(sesi.id, lampiran.namaFile);
+    if (!isi) throw new GalatApi(404, 'File tidak ditemukan di penyimpanan.');
+    return responsLampiran(lampiran, isi);
+  } catch (e) {
+    return jawabGalatApi(e);
+  }
+}

@@ -1,7 +1,9 @@
 import { mkdir, readFile, unlink, writeFile } from 'fs/promises';
 import path from 'path';
+import { FOLDER_DASAR } from './penyimpanan';
 
-export const FOLDER_UNGGAHAN = path.join(process.cwd(), 'data', 'uploads');
+/** Folder gambar soal: folder dasar unggahan (`UPLOAD_DIR`, default `data/uploads`). */
+export const FOLDER_UNGGAHAN = FOLDER_DASAR;
 
 /** Foto/PDF lembar hitungan siswa: terpisah dari gambar soal dan hanya disajikan lewat /api/hitungan/[id]. */
 export const FOLDER_HITUNGAN = path.join(process.cwd(), 'data', 'hitungan');

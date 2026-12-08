@@ -32,7 +32,7 @@ export function Pratinjau({ soal, acakSoal = false, onTutup }: { soal: SoalEdit[
       </div>
       <div className={`flex-1 overflow-auto bg-slate-100 p-3 ${mode === 'desktop' ? 'grid grid-cols-[1fr_240px] gap-3' : ''}`}>
         <div className="kartu p-4">
-          <TampilanSoal soal={s} nomorTampil={idx + 1} isi={jawab[s.id]?.isi ?? null} onUbah={(v) => ubah(v)} blokirTempel={false} />
+          <TampilanSoal soal={{ ...s, nomor: idx + 1 }} isi={jawab[s.id]?.isi ?? null} onUbah={(v) => ubah(v)} blokirTempel={false} />
           <div className="mt-4 flex justify-between gap-2 border-t border-slate-100 pt-3">
             <button className="btn-garis btn-kecil" disabled={idx === 0} onClick={() => setIdx(idx - 1)}>
               <ChevronLeft className="h-4 w-4" />

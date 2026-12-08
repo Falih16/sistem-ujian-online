@@ -6,6 +6,7 @@ import { nomorLayarSiswa } from '@/lib/acak';
 import { batasUnggah } from '@/lib/aturanHitungan';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { daftarTeks, poinEsaiDariJson } from '@/lib/kolomJson';
 import { kunciNilaiKelas } from '@/lib/kunciNilai';
 import { lampiranPeserta } from '@/lib/lampiranHitungan';
 import { cekBenar, parseIsi, skorSoal } from '@/lib/penilaian';
@@ -63,7 +64,7 @@ export default async function Koreksi({
             tipe: s.tipe,
             teks: s.teks,
             bobot: s.bobot,
-            gambar: JSON.parse(s.gambar) as string[],
+            gambar: daftarTeks(s.gambar),
             hitungan: s.hitungan,
             pedoman: s.pedoman,
             opsi: s.opsi.map((o) => ({ id: o.id, teks: o.teks, benar: o.benar })),
@@ -73,7 +74,7 @@ export default async function Koreksi({
             nomorSiswa: nomorLayar?.get(s.id) ?? null,
           };
         })}
-        poinEsaiAwal={JSON.parse(p.nilai?.poinEsai ?? '{}')}
+        poinEsaiAwal={poinEsaiDariJson(p.nilai?.poinEsai)}
         nilaiAkhirAwal={p.nilai?.nilaiAkhir ?? null}
         catatanAwal={p.nilai?.catatan ?? ''}
         versiNilai={p.nilai?.updatedAt.toISOString() ?? null}
