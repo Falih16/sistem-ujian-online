@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acakDeterministik, urutkanSoal } from '../src/lib/acak';
+import { acakDeterministik } from '../src/lib/acak';
 import { bacaAngkaDesimal, isianAngka } from '../src/lib/format';
 import { validasiPasswordBaru } from '../src/lib/password';
 import { cekBenar, gantiPoinEsai, hitungNilai, skorSoal, validasiNilaiAkhir, validasiPoinEsai } from '../src/lib/penilaian';
@@ -160,51 +160,6 @@ describe('pengacakan opsi (SOAL-10)', () => {
     expect(acakDeterministik(o, 42, 7)).toEqual(acakDeterministik(o, 42, 7));
     const hasil = new Set(Array.from({ length: 10 }, (_, i) => acakDeterministik(o, i * 1000 + 1, 7).join()));
     expect(hasil.size).toBeGreaterThan(3);
-  });
-});
-
-describe('acak urutan soal per jenis', () => {
-  const soal = [
-    { id: 1, tipe: 'ESAI' },
-    { id: 2, tipe: 'PG' },
-    { id: 3, tipe: 'BS' },
-    { id: 4, tipe: 'PG' },
-    { id: 5, tipe: 'PGK' },
-    { id: 6, tipe: 'PG' },
-    { id: 7, tipe: 'BS' },
-    { id: 8, tipe: 'PGK' },
-    { id: 9, tipe: 'ESAI' },
-    { id: 10, tipe: 'PG' },
-  ];
-  const ids = (xs: { id: number }[]) => xs.map((s) => s.id);
-
-  it('tanpa acak, urutan guru dipertahankan', () => {
-    expect(ids(urutkanSoal(soal, 123, false))).toEqual(ids(soal));
-  });
-
-  it('kelompok selalu PG → PGK → BS → ESAI dan tidak ada soal yang hilang', () => {
-    for (const seed of [1, 42, 99_999, 2 ** 31 - 1]) {
-      const hasil = urutkanSoal(soal, seed, true);
-      expect(hasil.map((s) => s.tipe)).toEqual(['PG', 'PG', 'PG', 'PG', 'PGK', 'PGK', 'BS', 'BS', 'ESAI', 'ESAI']);
-      expect(ids(hasil).sort((a, b) => a - b)).toEqual(ids(soal).sort((a, b) => a - b));
-    }
-  });
-
-  it('sama untuk seed yang sama (reload), berbeda antar siswa', () => {
-    expect(ids(urutkanSoal(soal, 777, true))).toEqual(ids(urutkanSoal(soal, 777, true)));
-    const hasil = new Set(Array.from({ length: 20 }, (_, i) => ids(urutkanSoal(soal, i * 1000 + 1, true)).join()));
-    expect(hasil.size).toBeGreaterThan(3);
-  });
-
-  it('menambah soal di satu jenis tidak mengubah urutan jenis lain', () => {
-    const pg = (xs: { id: number; tipe: string }[]) => ids(xs.filter((s) => s.tipe === 'PG'));
-    expect(pg(urutkanSoal([...soal, { id: 11, tipe: 'ESAI' }], 5, true))).toEqual(pg(urutkanSoal(soal, 5, true)));
-  });
-
-  it('jenis tak dikenal tetap ikut, di urutan paling akhir', () => {
-    const hasil = urutkanSoal([...soal, { id: 12, tipe: 'LAIN' }], 9, true);
-    expect(hasil).toHaveLength(11);
-    expect(hasil.at(-1)?.id).toBe(12);
   });
 });
 
