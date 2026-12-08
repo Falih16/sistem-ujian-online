@@ -69,6 +69,13 @@ Dianalisis 7 Des 2026 dari kode di branch `god-is-good`.
 - Log minimal (Jo #5) mulai berlaku: route `jawaban` tidak lagi mencatat `JAWABAN_DISIMPAN`/`JAWABAN_DITOLAK_WAKTU`. `LABEL_LOG` sengaja tidak diubah supaya log lama tetap tampil (Raka #18).
 - Sirine diganti kunci layar (Jo #4/#7). Flag `PesertaSesi.sirine` tetap diisi server pada pelanggaran ke-3, jadi notifikasi Pantau masih jalan. Teks "sirine" di Pantau dan sheet Pelanggaran Excel perlu disesuaikan (Raka #18). `KODE_PELANGGARAN` masih memuat PrintScreen dan keluar layar penuh untuk log lama.
 
+**Catatan ketergantungan dari Gusti (8 Des), mohon ditinjau Raka:**
+- Konsep skema di migrasi `prisma/schema/migrations/20261208134447_konsep_gusti_gelombang1/`. Migrasinya hanya menambah kolom, dan setiap kolom diberi komentar "Konsep Gusti 8 Des 2026":
+  - `PaketSoal.pgkParsial Boolean @default(false)`: skor sebagian untuk PGK (`skorSoal()` di `src/lib/penilaian.ts`), diatur lewat sakelar di editor paket.
+  - `SesiKelas.nilaiDikunciAt DateTime? @db.Timestamptz(3)` (null berarti belum dikunci) dan `SesiKelas.nilaiDikunciOleh String?` (nama guru): kunci nilai per kelas pada sesi Reguler. Kuncinya juga berlaku untuk sesi susulannya (`src/lib/kunciNilai.ts`, `api/guru/nilai/kunci`). Membuka kunci wajib disertai alasan dan dicatat di log.
+- Kolom-kolom ini sebelumnya ada di skema SQLite lokal Gusti. Saat `like-a-dragon` digabung ke branch `2` (repo `Falih16/sistem-ujian-online`), kolomnya dipindah ke `prisma/schema/`.
+- Setelan lokal `menitUnggahHitungan` dibuang dan diganti `durasiUnggahFotoMenit` milik Jo, jadi Gusti tidak menambah setelan baru di `Pengaturan`.
+
 Temuan terbuka di kode admin:
 1. `ATUR_PENGAWAS` tidak memeriksa status berita acara (`src/app/api/admin/sesi/[id]/aksi/route.ts`). Cetakan berita acara membaca daftar pengawas secara langsung (`src/lib/pengawas.ts`), jadi berita acara yang sudah Final bisa berubah nama pengawasnya.
 2. `POST /api/admin/sesi` menerima jam mulai di masa lalu. Penjadwal langsung menutup sesi itu dan menandai semua siswa `TIDAK_HADIR`, padahal belum ada edit/hapus sesi.
