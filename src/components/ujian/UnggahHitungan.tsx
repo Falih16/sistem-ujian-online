@@ -1,201 +1,277 @@
 'use client';
 
-import { Camera, FileText, ImagePlus, Loader2, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { MAKS_UKURAN_LAMPIRAN } from '@/lib/aturanHitungan';
-import { jam, ukuranBerkas } from '@/lib/format';
-import { formatSisa, jamServerSekarang } from '@/lib/jamServer';
-import type { InfoUnggah, LampiranSiswa } from './tipe';
+import { AlertTriangle, Camera, Clock, Eye, FileText, FileUp, Image as IkonGambar, Loader2, RefreshCw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatSisa, jamServerSekarang, sinkronJam } from '@/lib/jamServer';
 
-/** Sisi terpanjang foto setelah dikecilkan. Tulisan tangan satu halaman tetap terbaca, ukurannya jadi ratusan KB. */
-const SISI_MAKS = 2000;
-const MUTU_JPEG = 0.82;
+type Lampiran = { id: number; namaAsli: string; mime: string; ukuran: number; createdAt: string };
+type DataUnggah =
+  | { perlu: false; serverNow: string }
+  | {
+      perlu: true;
+      status: 'BELUM_SELESAI' | 'TERBUKA' | 'DITUTUP';
+      bolehUnggah: boolean;
+      batas: string;
+      menit: number;
+      maksFile: number;
+      maksByte: number;
+      lampiran: Lampiran[];
+      serverNow: string;
+    };
+type Progres = { nama: string; persen: number; ke: number; dari: number };
 
-/**
- * Kecilkan foto kamera (3–8 MB) di perangkat sebelum dikirim, supaya unggahan ratusan siswa tidak membebani jaringan.
- * Arah foto dari EXIF sudah diterapkan browser saat menggambar. PDF, dan foto yang gagal dibaca browser, dikirim apa adanya;
- * server tetap memeriksa jenisnya dari isi berkas.
- */
-async function kecilkanFoto(berkas: File): Promise<Blob> {
-  if (!berkas.type.startsWith('image/')) return berkas;
-  const url = URL.createObjectURL(berkas);
-  try {
-    const img = await new Promise<HTMLImageElement>((ok, gagal) => {
-      const i = new Image();
-      i.onload = () => ok(i);
-      i.onerror = gagal;
-      i.src = url;
-    });
-    const skala = Math.min(1, SISI_MAKS / Math.max(img.naturalWidth, img.naturalHeight));
-    const kanvas = document.createElement('canvas');
-    kanvas.width = Math.round(img.naturalWidth * skala);
-    kanvas.height = Math.round(img.naturalHeight * skala);
-    const ctx = kanvas.getContext('2d');
-    if (!ctx) return berkas;
-    ctx.fillStyle = '#fff'; // PNG transparan diberi latar putih
-    ctx.fillRect(0, 0, kanvas.width, kanvas.height);
-    ctx.drawImage(img, 0, 0, kanvas.width, kanvas.height);
-    const hasil = await new Promise<Blob | null>((ok) => kanvas.toBlob(ok, 'image/jpeg', MUTU_JPEG));
-    return hasil && hasil.size < berkas.size ? hasil : berkas;
-  } catch {
-    return berkas;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+const PESAN_DITUTUP = 'Waktu unggah lembar hitungan sudah habis. Hubungi pengawas di ruangan.';
+const TIPE_DITERIMA = ['image/png', 'image/jpeg', 'image/heic', 'image/heif', 'application/pdf'];
+
+const ukuranTeks = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+/** Unggah satu file lewat XHR agar progres unggah bisa ditampilkan (fetch tidak memberi progres unggah). */
+function kirimFile(url: string, file: File, onProgres: (persen: number) => void) {
+  return new Promise<{ ok: boolean; status: number; data: { pesan?: string; serverNow?: string } }>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.responseType = 'json';
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgres(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data: xhr.response ?? {} });
+    xhr.onerror = () => resolve({ ok: false, status: 0, data: { pesan: 'Koneksi terputus. Periksa jaringan lalu coba lagi.' } });
+    const form = new FormData();
+    form.append('file', file);
+    xhr.send(form);
+  });
 }
 
-/** Panel di layar "Jawaban telah terkirim": unggah foto/PDF lembar hitungan selama jendela unggah masih terbuka. */
-export function UnggahHitungan({ sesiId, info }: { sesiId: number; info: InfoUnggah }) {
-  const [lampiran, setLampiran] = useState<LampiranSiswa[]>(info.lampiran);
-  const [now, setNow] = useState(() => jamServerSekarang());
-  const [proses, setProses] = useState<string | null>(null);
+/**
+ * Unggah foto/PDF lembar hitungan setelah ujian dikumpulkan (Jo #2).
+ * Semua aturan (jendela waktu, format, ukuran, jumlah) diputuskan server; komponen ini hanya menampilkan dan memeriksa awal.
+ * Tidak merender apa pun bila paket tidak punya soal hitungan.
+ */
+export function UnggahHitungan({ sesiId }: { sesiId: number }) {
+  const baseApi = `/api/ujian/${sesiId}/lampiran`;
+  const [data, setData] = useState<DataUnggah | null>(null);
+  const [galatMuat, setGalatMuat] = useState<string | null>(null);
   const [galat, setGalat] = useState<string | null>(null);
-  const [konfirmasiHapus, setKonfirmasiHapus] = useState<number | null>(null);
-  const kamera = useRef<HTMLInputElement>(null);
-  const pilihBerkas = useRef<HTMLInputElement>(null);
+  const [progres, setProgres] = useState<Progres | null>(null);
+  const [hapusId, setHapusId] = useState<number | null>(null);
+  const [menghapus, setMenghapus] = useState(false);
+  const [now, setNow] = useState(() => jamServerSekarang());
+  const inputKamera = useRef<HTMLInputElement>(null);
+  const inputFile = useRef<HTMLInputElement>(null);
+
+  const muat = useCallback(async () => {
+    try {
+      const t0 = performance.now();
+      const r = await fetch(baseApi, { cache: 'no-store' });
+      const j = await r.json();
+      if (!r.ok) return setGalatMuat(j.pesan ?? 'Gagal memuat data unggah.');
+      sinkronJam(j.serverNow, performance.now() - t0);
+      setNow(jamServerSekarang());
+      setGalatMuat(null);
+      setData(j);
+    } catch {
+      setGalatMuat('Gagal memuat data unggah. Periksa koneksi.');
+    }
+  }, [baseApi]);
 
   useEffect(() => {
-    const id = setInterval(() => setNow(jamServerSekarang()), 1000);
+    muat();
+  }, [muat]);
+
+  const terbuka = !!data?.perlu && data.status === 'TERBUKA';
+  const batasMs = data?.perlu ? Date.parse(data.batas) : 0;
+
+  // Hitung mundur memakai jam server tersinkron; saat batas lewat, minta keadaan terbaru dari server.
+  useEffect(() => {
+    if (!terbuka) return;
+    const id = setInterval(() => {
+      const t = jamServerSekarang();
+      setNow(t);
+      if (t >= batasMs) {
+        clearInterval(id);
+        muat();
+      }
+    }, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [terbuka, batasMs, muat]);
 
-  const sisa = info.batas ? Date.parse(info.batas) - now : 0;
-  const buka = sisa > 0;
-  const sisaSlot = info.maks - lampiran.length;
-
-  async function unggah(daftar: File[]) {
-    if (!daftar.length) return;
+  async function unggah(daftar: FileList | null) {
+    if (!daftar?.length || !data?.perlu) return;
     setGalat(null);
-    const dipakai = daftar.slice(0, Math.max(0, sisaSlot));
-    const catatan: string[] = daftar.length > dipakai.length ? [`Hanya ${dipakai.length} berkas pertama yang diunggah (maksimal ${info.maks}).`] : [];
-    for (const [i, berkas] of dipakai.entries()) {
-      setProses(dipakai.length > 1 ? `Mengunggah ${i + 1} dari ${dipakai.length}…` : 'Mengunggah…');
-      const isi = await kecilkanFoto(berkas);
-      if (isi.size > MAKS_UKURAN_LAMPIRAN) {
-        catatan.push(`${berkas.name}: ukuran maksimal 5 MB.`);
+    const sisaSlot = data.maksFile - data.lampiran.length;
+    const files = Array.from(daftar);
+    if (files.length > sisaSlot) setGalat(`Maksimal ${data.maksFile} file. Hanya ${sisaSlot} file pertama yang diunggah.`);
+    const antre = files.slice(0, Math.max(0, sisaSlot));
+    for (let i = 0; i < antre.length; i++) {
+      const f = antre[i];
+      if (f.size > data.maksByte) {
+        setGalat(`${f.name}: ukuran file maksimal 10 MB.`);
         continue;
       }
-      const form = new FormData();
-      form.append('berkas', isi, berkas.name);
-      try {
-        const r = await fetch(`/api/ujian/${sesiId}/hitungan`, { method: 'POST', body: form });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          catatan.push(j.pesan ?? 'Gagal mengunggah berkas.');
-          if (r.status === 409 || r.status === 401) break; // waktu habis atau login berakhir: berkas berikutnya pasti ditolak juga
-          continue;
-        }
-        setLampiran((l) => [...l, j.lampiran as LampiranSiswa]);
-      } catch {
-        catatan.push('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
-        break;
+      if (f.type && !TIPE_DITERIMA.includes(f.type)) {
+        setGalat(`${f.name}: format file harus PNG, JPG, HEIC, atau PDF.`);
+        continue;
+      }
+      setProgres({ nama: f.name, persen: 0, ke: i + 1, dari: antre.length });
+      const r = await kirimFile(baseApi, f, (persen) => setProgres((p) => (p ? { ...p, persen } : p)));
+      if (!r.ok) {
+        setGalat(r.data.pesan ?? 'Gagal mengunggah file.');
+        if (r.status === 409 || r.status === 401) break;
       }
     }
-    setProses(null);
-    if (catatan.length) setGalat(catatan.join(' '));
+    setProgres(null);
+    await muat();
   }
 
   async function hapus(id: number) {
-    setKonfirmasiHapus(null);
+    setMenghapus(true);
     setGalat(null);
-    setProses('Menghapus…');
     try {
-      const r = await fetch(`/api/ujian/${sesiId}/hitungan/${id}`, { method: 'DELETE' });
+      const r = await fetch(`${baseApi}/${id}`, { method: 'DELETE' });
       const j = await r.json().catch(() => ({}));
-      if (r.ok) setLampiran((l) => l.filter((x) => x.id !== id));
-      else setGalat(j.pesan ?? 'Gagal menghapus berkas.');
+      if (!r.ok) setGalat(j.pesan ?? 'Gagal menghapus file.');
     } catch {
-      setGalat('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
+      setGalat('Koneksi terputus. Periksa jaringan lalu coba lagi.');
     } finally {
-      setProses(null);
+      setMenghapus(false);
+      setHapusId(null);
+      await muat();
     }
   }
 
-  const pilih = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const daftar = Array.from(e.target.files ?? []);
-    e.target.value = ''; // agar memilih berkas yang sama lagi tetap memicu onChange
-    void unggah(daftar);
-  };
+  if (!data) {
+    return galatMuat ? (
+      <div className="kartu flex flex-wrap items-center gap-2 p-4 text-left text-sm text-rose-700">
+        <AlertTriangle className="h-4 w-4 shrink-0" /> <span className="flex-1">{galatMuat}</span>
+        <button className="btn-garis btn-kecil min-h-[40px]" onClick={muat}>
+          <RefreshCw className="h-3.5 w-3.5" /> Coba lagi
+        </button>
+      </div>
+    ) : null;
+  }
+  if (!data.perlu) return null;
+
+  const sibuk = !!progres || menghapus;
+  const penuh = data.lampiran.length >= data.maksFile;
+  const tertutup = data.status === 'DITUTUP' || (terbuka && now >= batasMs);
 
   return (
-    <section className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-left" aria-label="Unggah foto lembar hitungan">
-      <h2 className="flex items-center gap-2 font-heading text-base font-bold text-amber-950">
-        <Camera className="h-5 w-5" /> Foto lembar hitungan
+    <section className="kartu p-4 text-left" aria-label="Unggah lembar hitungan">
+      <h2 className="flex items-center gap-2 text-base font-bold">
+        <FileUp className="h-5 w-5 text-navy dark:text-blue-300" /> Unggah lembar hitungan
       </h2>
-      {buka ? (
-        <p className="mt-1 text-sm leading-relaxed text-amber-950">
-          Potret kertas coretan soal hitungan, lalu unggah sebelum pukul <strong>{jam(info.batas)} WIB</strong> (sisa{' '}
-          <strong className="angka font-mono">{formatSisa(sisa)}</strong>). Pastikan tulisan terbaca dan nomor soal di kertas sama dengan nomor di layar Anda.
-          Setelah itu serahkan kertasnya kepada pengawas.
-        </p>
-      ) : (
-        <p className="mt-1 text-sm text-amber-950">
-          {info.batas ? `Waktu unggah berakhir pukul ${jam(info.batas)} WIB.` : 'Unggah foto hitungan sedang tidak diaktifkan.'}{' '}
-          {lampiran.length ? `${lampiran.length} berkas sudah terkirim ke guru.` : 'Tidak ada berkas yang diunggah.'}
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+        Foto atau pindai langkah hitungan yang kamu kerjakan di kertas. PNG, JPG, HEIC, atau PDF, maks. 10 MB per file, maks. {data.maksFile} file.
+      </p>
+
+      {data.status === 'BELUM_SELESAI' && (
+        <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          Unggah lembar hitungan tersedia setelah ujian dikumpulkan.
         </p>
       )}
 
-      {lampiran.length > 0 && (
-        <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
-          {lampiran.map((l, i) => (
-            <li key={l.id} className="overflow-hidden rounded-lg border border-amber-200 bg-white">
-              <a href={`/api/hitungan/${l.id}`} target="_blank" rel="noopener noreferrer" className="block aspect-[3/4]" aria-label={`Buka berkas ${i + 1}`}>
-                {l.tipe === 'application/pdf' ? (
-                  <span className="flex h-full flex-col items-center justify-center gap-1 text-rose-700">
-                    <FileText className="h-7 w-7" />
-                    <span className="text-xs font-bold">PDF</span>
-                  </span>
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/api/hitungan/${l.id}`} alt={`Foto hitungan ${i + 1}`} className="h-full w-full object-cover" />
-                )}
-              </a>
-              <div className="flex items-center justify-between gap-1 px-1.5 py-1 text-[11px] text-slate-500">
-                <span className="angka">{ukuranBerkas(l.ukuran)}</span>
-                {buka &&
-                  (konfirmasiHapus === l.id ? (
-                    <button type="button" className="font-semibold text-rose-700" onClick={() => hapus(l.id)} disabled={!!proses}>
-                      Yakin hapus?
-                    </button>
-                  ) : (
-                    <button type="button" className="text-slate-500 hover:text-rose-700" onClick={() => setKonfirmasiHapus(l.id)} disabled={!!proses} aria-label={`Hapus berkas ${i + 1}`}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  ))}
+      {tertutup && (
+        <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200" role="status">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {PESAN_DITUTUP}
+        </p>
+      )}
+
+      {terbuka && !tertutup && (
+        <>
+          <p className="mt-3 flex items-center gap-2 rounded-xl bg-navy-light p-3 text-sm text-navy dark:bg-slate-800 dark:text-blue-200">
+            <Clock className="h-4 w-4 shrink-0" /> Sisa waktu unggah
+            <strong className="angka ml-auto font-mono text-base">{formatSisa(batasMs - now)}</strong>
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button className="btn-primer px-2" disabled={sibuk || penuh} onClick={() => inputKamera.current?.click()}>
+              <Camera className="h-4 w-4" /> Ambil foto
+            </button>
+            <button className="btn-garis px-2" disabled={sibuk || penuh} onClick={() => inputFile.current?.click()}>
+              <FileUp className="h-4 w-4" /> Pilih file
+            </button>
+          </div>
+          <input
+            ref={inputKamera}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => {
+              unggah(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          <input
+            ref={inputFile}
+            type="file"
+            accept="image/png,image/jpeg,image/heic,image/heif,application/pdf,.png,.jpg,.jpeg,.heic,.heif,.pdf"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              unggah(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          {penuh && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Batas {data.maksFile} file tercapai. Hapus salah satu file untuk menggantinya.</p>}
+        </>
+      )}
+
+      {progres && (
+        <div className="mt-3" aria-live="polite">
+          <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+            <span className="min-w-0 flex-1 truncate">
+              Mengunggah {progres.dari > 1 ? `${progres.ke}/${progres.dari} ` : ''}
+              {progres.nama}
+            </span>
+            <span className="angka">{progres.persen}%</span>
+          </div>
+          <div className="mt-1.5 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700">
+            <div className="h-1.5 rounded-full bg-navy transition-[width] dark:bg-blue-400" style={{ width: `${progres.persen}%` }} />
+          </div>
+        </div>
+      )}
+
+      {galat && (
+        <p className="mt-3 flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200" role="alert">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {galat}
+        </p>
+      )}
+
+      {data.lampiran.length > 0 && (
+        <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+          {data.lampiran.map((l) => (
+            <li key={l.id} className="flex items-center gap-2 p-2 pl-3">
+              {l.mime === 'application/pdf' ? <FileText className="h-5 w-5 shrink-0 text-rose-600" /> : <IkonGambar className="h-5 w-5 shrink-0 text-navy dark:text-blue-300" />}
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{l.namaAsli}</div>
+                <div className="angka text-xs text-slate-500 dark:text-slate-400">{ukuranTeks(l.ukuran)}</div>
               </div>
+              {hapusId === l.id ? (
+                <>
+                  <button className="btn-garis btn-kecil min-h-[40px]" disabled={menghapus} onClick={() => setHapusId(null)}>
+                    Batal
+                  </button>
+                  <button className="btn-bahaya btn-kecil min-h-[40px]" disabled={menghapus} onClick={() => hapus(l.id)}>
+                    {menghapus ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} Hapus
+                  </button>
+                </>
+              ) : (
+                <>
+                  <a href={`${baseApi}/${l.id}`} target="_blank" rel="noopener noreferrer" className="btn-garis btn-kecil min-h-[40px]" aria-label={`Lihat ${l.namaAsli}`}>
+                    <Eye className="h-3.5 w-3.5" /> Lihat
+                  </a>
+                  {terbuka && !tertutup && (
+                    <button className="btn-garis btn-kecil min-h-[40px] min-w-[40px] px-2" disabled={sibuk} onClick={() => setHapusId(l.id)} aria-label={`Hapus ${l.namaAsli}`}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </>
+              )}
             </li>
           ))}
         </ul>
       )}
-
-      {buka && (
-        <>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" className="btn-primer" onClick={() => kamera.current?.click()} disabled={!!proses || sisaSlot <= 0}>
-              <Camera className="h-4 w-4" /> Ambil foto
-            </button>
-            <button type="button" className="btn-garis" onClick={() => pilihBerkas.current?.click()} disabled={!!proses || sisaSlot <= 0}>
-              <ImagePlus className="h-4 w-4" /> Pilih berkas
-            </button>
-          </div>
-          {/* capture membuka kamera belakang langsung di HP; di laptop tetap berupa pemilih berkas biasa. */}
-          <input ref={kamera} type="file" accept="image/*" capture="environment" className="hidden" onChange={pilih} />
-          <input ref={pilihBerkas} type="file" accept="image/jpeg,image/png,application/pdf" multiple className="hidden" onChange={pilih} />
-          <p className="mt-2 text-xs text-amber-900">
-            {lampiran.length} dari {info.maks} berkas · JPG, PNG, atau PDF, maksimal 5 MB per berkas. Foto dikecilkan otomatis sebelum dikirim.
-          </p>
-        </>
-      )}
-
-      {proses && (
-        <p className="mt-2 flex items-center gap-2 text-sm text-amber-950">
-          <Loader2 className="h-4 w-4 animate-spin" /> {proses}
-        </p>
-      )}
-      {galat && (
-        <p role="alert" className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-          {galat}
-        </p>
+      {terbuka && !tertutup && data.lampiran.length === 0 && !progres && (
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Belum ada file yang diunggah.</p>
       )}
     </section>
   );

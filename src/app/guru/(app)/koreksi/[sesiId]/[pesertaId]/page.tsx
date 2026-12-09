@@ -3,14 +3,15 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FormKoreksi } from '@/components/guru/FormKoreksi';
 import { nomorLayarSiswa } from '@/lib/acak';
-import { batasUnggah } from '@/lib/aturanHitungan';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { daftarTeks, poinEsaiDariJson } from '@/lib/kolomJson';
 import { kunciNilaiKelas } from '@/lib/kunciNilai';
 import { lampiranPeserta } from '@/lib/lampiranHitungan';
 import { cekBenar, parseIsi, skorSoal } from '@/lib/penilaian';
 import { rekapKelas } from '@/lib/rekap';
 import { getPengaturan } from '@/lib/settings';
+import { batasUnggahFoto, durasiUnggahEfektif } from '@/lib/unggahFoto';
 
 export default async function Koreksi({
   params,
@@ -40,7 +41,9 @@ export default async function Koreksi({
   const jawab = new Map(p.jawaban.map((j) => [j.soalId, parseIsi(j.isi)]));
   const kunci = await kunciNilaiKelas(p.sesi, p.siswa.kelasId);
   const [lampiran, t] = await Promise.all([lampiranPeserta([p.id]), getPengaturan()]);
-  const batasFoto = p.jamMasuk ? batasUnggah(p.jamKumpul, t.menitUnggahHitungan) : null;
+  // Jendela unggah foto hitungan mengikuti aturan Jo #2: sampai N menit setelah jam selesai sesi.
+  const { menit } = durasiUnggahEfektif(p.sesi.durasiUnggahMenit, t.durasiUnggahFotoMenit);
+  const batasFoto = p.jamKumpul ? batasUnggahFoto(p.sesi.selesai, menit) : null;
   // Nomor yang dilihat siswa (dan ditulis di kertas hitungannya) bila urutan soal diacak.
   const nomorLayar = p.sesi.paket.acakSoal ? nomorLayarSiswa(p.sesi.paket.soal, p.seed, true) : null;
 
@@ -63,7 +66,7 @@ export default async function Koreksi({
             tipe: s.tipe,
             teks: s.teks,
             bobot: s.bobot,
-            gambar: JSON.parse(s.gambar) as string[],
+            gambar: daftarTeks(s.gambar),
             hitungan: s.hitungan,
             pedoman: s.pedoman,
             opsi: s.opsi.map((o) => ({ id: o.id, teks: o.teks, benar: o.benar })),
@@ -73,7 +76,7 @@ export default async function Koreksi({
             nomorSiswa: nomorLayar?.get(s.id) ?? null,
           };
         })}
-        poinEsaiAwal={JSON.parse(p.nilai?.poinEsai ?? '{}')}
+        poinEsaiAwal={poinEsaiDariJson(p.nilai?.poinEsai)}
         nilaiAkhirAwal={p.nilai?.nilaiAkhir ?? null}
         catatanAwal={p.nilai?.catatan ?? ''}
         versiNilai={p.nilai?.updatedAt.toISOString() ?? null}

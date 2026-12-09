@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { acakDeterministik, urutkanSoal } from '../src/lib/acak';
+import { acakDeterministik } from '../src/lib/acak';
 import { bacaAngkaDesimal, isianAngka } from '../src/lib/format';
 import { validasiPasswordBaru } from '../src/lib/password';
 import { cekBenar, gantiPoinEsai, hitungNilai, skorSoal, validasiNilaiAkhir, validasiPoinEsai } from '../src/lib/penilaian';
-import { faseSesi, statusKehadiran } from '../src/lib/waktu';
+import { batasKumpul, batasSelesaiUntukTutup, faseSesi, statusKehadiran } from '../src/lib/waktu';
 
 const M = 60_000;
 const t = { toleransiEditMenit: 1, toleransiKumpulMenit: 15 };
@@ -22,6 +22,20 @@ describe('aturan waktu (WAKTU)', () => {
   it('kehadiran: hadir sampai batas, lewat batas terlambat', () => {
     expect(statusKehadiran(mulai, 10, new Date(mulai.getTime() + 10 * M))).toBe('HADIR');
     expect(statusKehadiran(mulai, 10, new Date(mulai.getTime() + 10 * M + 1000))).toBe('TERLAMBAT');
+  });
+});
+
+describe('penyapuan sesi oleh penjadwal (WAKTU-03)', () => {
+  const now = new Date('2026-11-28T10:00:00+07:00');
+  it('batas selesai memakai toleransi kumpul, bukan toleransi edit', () => {
+    expect(batasSelesaiUntukTutup(now, t).getTime()).toBe(now.getTime() - 15 * M);
+    expect(batasSelesaiUntukTutup(now, { toleransiEditMenit: 1, toleransiKumpulMenit: 3 }).getTime()).toBe(now.getTime() - 3 * M);
+  });
+  it('sesi ditutup tepat saat batas kumpul tercapai, belum sebelumnya', () => {
+    const t3 = { toleransiEditMenit: 1, toleransiKumpulMenit: 3 };
+    const batas = batasSelesaiUntukTutup(now, t3);
+    expect(batasKumpul(batas, t3).getTime() <= now.getTime()).toBe(true);
+    expect(batasKumpul(new Date(batas.getTime() + 1), t3).getTime() > now.getTime()).toBe(true);
   });
 });
 
@@ -100,13 +114,18 @@ describe('skor sebagian PGK', () => {
 
 describe('koreksi esai per nomor', () => {
   it('mengganti poin satu soal tanpa menyentuh soal lain', () => {
-    expect(gantiPoinEsai('{"7":2,"8":1}', 8, 3)).toEqual({ poinEsai: { '7': 2, '8': 3 }, lama: 1 });
+    expect(gantiPoinEsai({ '7': 2, '8': 1 }, 8, 3)).toEqual({ poinEsai: { '7': 2, '8': 3 }, lama: 1 });
   });
 
-  it('null mengosongkan poin (belum dinilai); JSON kosong atau rusak dianggap {}', () => {
-    expect(gantiPoinEsai('{"7":2,"8":1}', 8, null)).toEqual({ poinEsai: { '7': 2 }, lama: 1 });
-    expect(gantiPoinEsai(null, 5, 1.5)).toEqual({ poinEsai: { '5': 1.5 }, lama: null });
-    expect(gantiPoinEsai('rusak', 5, 1).poinEsai).toEqual({ '5': 1 });
+  it('null mengosongkan poin (belum dinilai); siswa yang belum punya baris Nilai dianggap {}', () => {
+    expect(gantiPoinEsai({ '7': 2, '8': 1 }, 8, null)).toEqual({ poinEsai: { '7': 2 }, lama: 1 });
+    expect(gantiPoinEsai(undefined, 5, 1.5)).toEqual({ poinEsai: { '5': 1.5 }, lama: null });
+  });
+
+  it('kolom Json yang bukan objek dianggap {}, sama seperti rekap membacanya', () => {
+    expect(gantiPoinEsai('{"7":2}', 5, 1)).toEqual({ poinEsai: { '5': 1 }, lama: null });
+    expect(gantiPoinEsai([4, 2], 5, 1)).toEqual({ poinEsai: { '5': 1 }, lama: null });
+    expect(gantiPoinEsai(null, 5, 1)).toEqual({ poinEsai: { '5': 1 }, lama: null });
   });
 
   it('poin harus angka 0..bobot (desimal boleh); null = belum dinilai', () => {
@@ -146,51 +165,6 @@ describe('pengacakan opsi (SOAL-10)', () => {
     expect(acakDeterministik(o, 42, 7)).toEqual(acakDeterministik(o, 42, 7));
     const hasil = new Set(Array.from({ length: 10 }, (_, i) => acakDeterministik(o, i * 1000 + 1, 7).join()));
     expect(hasil.size).toBeGreaterThan(3);
-  });
-});
-
-describe('acak urutan soal per jenis', () => {
-  const soal = [
-    { id: 1, tipe: 'ESAI' },
-    { id: 2, tipe: 'PG' },
-    { id: 3, tipe: 'BS' },
-    { id: 4, tipe: 'PG' },
-    { id: 5, tipe: 'PGK' },
-    { id: 6, tipe: 'PG' },
-    { id: 7, tipe: 'BS' },
-    { id: 8, tipe: 'PGK' },
-    { id: 9, tipe: 'ESAI' },
-    { id: 10, tipe: 'PG' },
-  ];
-  const ids = (xs: { id: number }[]) => xs.map((s) => s.id);
-
-  it('tanpa acak, urutan guru dipertahankan', () => {
-    expect(ids(urutkanSoal(soal, 123, false))).toEqual(ids(soal));
-  });
-
-  it('kelompok selalu PG → PGK → BS → ESAI dan tidak ada soal yang hilang', () => {
-    for (const seed of [1, 42, 99_999, 2 ** 31 - 1]) {
-      const hasil = urutkanSoal(soal, seed, true);
-      expect(hasil.map((s) => s.tipe)).toEqual(['PG', 'PG', 'PG', 'PG', 'PGK', 'PGK', 'BS', 'BS', 'ESAI', 'ESAI']);
-      expect(ids(hasil).sort((a, b) => a - b)).toEqual(ids(soal).sort((a, b) => a - b));
-    }
-  });
-
-  it('sama untuk seed yang sama (reload), berbeda antar siswa', () => {
-    expect(ids(urutkanSoal(soal, 777, true))).toEqual(ids(urutkanSoal(soal, 777, true)));
-    const hasil = new Set(Array.from({ length: 20 }, (_, i) => ids(urutkanSoal(soal, i * 1000 + 1, true)).join()));
-    expect(hasil.size).toBeGreaterThan(3);
-  });
-
-  it('menambah soal di satu jenis tidak mengubah urutan jenis lain', () => {
-    const pg = (xs: { id: number; tipe: string }[]) => ids(xs.filter((s) => s.tipe === 'PG'));
-    expect(pg(urutkanSoal([...soal, { id: 11, tipe: 'ESAI' }], 5, true))).toEqual(pg(urutkanSoal(soal, 5, true)));
-  });
-
-  it('jenis tak dikenal tetap ikut, di urutan paling akhir', () => {
-    const hasil = urutkanSoal([...soal, { id: 12, tipe: 'LAIN' }], 9, true);
-    expect(hasil).toHaveLength(11);
-    expect(hasil.at(-1)?.id).toBe(12);
   });
 });
 

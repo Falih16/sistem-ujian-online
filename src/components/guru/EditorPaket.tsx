@@ -194,7 +194,7 @@ export function EditorPaket({ paket, soal, validasi }: { paket: Paket; soal: Soa
               <Sakelar
                 ikon={<Shuffle className="h-4 w-4" />}
                 judul="Acak urutan soal"
-                keterangan="Tiap siswa mendapat urutan berbeda, diacak di dalam jenisnya: PG → PG kompleks → Benar/Salah → Esai."
+                keterangan="Tiap siswa mendapat urutan berbeda. Soal hanya bertukar tempat dengan soal sejenis, jadi susunan jenis soal tetap seperti di paket."
                 aktif={atur.acakSoal}
                 bisaDiubah={!final}
                 sibuk={simpanAtur}

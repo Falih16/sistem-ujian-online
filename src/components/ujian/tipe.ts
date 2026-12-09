@@ -1,7 +1,10 @@
 export type OpsiSiswa = { id: number; teks: string };
 export type SoalSiswa = {
   id: number;
+  /** Nomor tampil di perangkat siswa (urutan setelah diacak, Jo #1). */
   nomor: number;
+  /** Nomor soal di paket. Tidak ada di pratinjau guru, yang memakai urutan paket apa adanya. */
+  nomorAsli?: number;
   tipe: 'PG' | 'PGK' | 'BS' | 'ESAI' | string;
   teks: string;
   gambar: string[];
@@ -10,11 +13,6 @@ export type SoalSiswa = {
 };
 export type IsiJawaban = number | number[] | string | null;
 export type JawabanSiswa = { isi: IsiJawaban; ragu: boolean };
-
-/** Lampiran foto/PDF lembar hitungan milik siswa (lihat src/lib/aturanHitungan.ts). */
-export type LampiranSiswa = { id: number; tipe: string; ukuran: number; createdAt: string };
-/** Jendela unggah setelah kumpul. `batas` null bila fitur nonaktif. */
-export type InfoUnggah = { batas: string | null; maks: number; lampiran: LampiranSiswa[] };
 
 export function terjawab(s: SoalSiswa, j?: JawabanSiswa) {
   if (!j || j.isi == null) return false;

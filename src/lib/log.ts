@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from './db';
 import { ringkasPerangkat } from './perangkat';
 
@@ -9,29 +10,34 @@ export function konteksDari(req: Request): KonteksReq {
   return { ip, ua: h.get('user-agent') };
 }
 
-export async function catatLog(args: {
+export type ArgumenLog = {
   kode: string;
   aktorTipe: 'SISWA' | 'GURU' | 'ADMIN' | 'SISTEM' | 'ANONIM';
   aktorId?: string | number | null;
   pesertaId?: number | null;
   sesiId?: number | null;
-  data?: Record<string, unknown>;
+  data?: Prisma.InputJsonObject;
   ctx?: KonteksReq;
   waktu?: Date;
-}) {
-  await prisma.logAktivitas.create({
-    data: {
-      kode: args.kode,
-      aktorTipe: args.aktorTipe,
-      aktorId: args.aktorId != null ? String(args.aktorId) : null,
-      pesertaId: args.pesertaId ?? null,
-      sesiId: args.sesiId ?? null,
-      data: JSON.stringify(args.data ?? {}),
-      ip: args.ctx?.ip ?? null,
-      perangkat: args.ctx?.ua ? ringkasPerangkat(args.ctx.ua) : null,
-      ...(args.waktu ? { waktu: args.waktu } : {}),
-    },
-  });
+};
+
+/** Bentuk baris log, siap untuk `create` atau `createMany` (mis. di dalam transaksi). */
+export function dataLog(args: ArgumenLog): Prisma.LogAktivitasCreateManyInput {
+  return {
+    kode: args.kode,
+    aktorTipe: args.aktorTipe,
+    aktorId: args.aktorId != null ? String(args.aktorId) : null,
+    pesertaId: args.pesertaId ?? null,
+    sesiId: args.sesiId ?? null,
+    data: args.data ?? {},
+    ip: args.ctx?.ip ?? null,
+    perangkat: args.ctx?.ua ? ringkasPerangkat(args.ctx.ua) : null,
+    ...(args.waktu ? { waktu: args.waktu } : {}),
+  };
+}
+
+export async function catatLog(args: ArgumenLog) {
+  await prisma.logAktivitas.create({ data: dataLog(args) });
 }
 
 export const LABEL_LOG: Record<string, string> = {
@@ -55,8 +61,6 @@ export const LABEL_LOG: Record<string, string> = {
   KUMPUL_MANUAL: 'Dikumpulkan manual',
   KUMPUL_OTOMATIS: 'Dikumpulkan otomatis oleh sistem',
   KUMPUL_PAKSA_ADMIN: 'Dikumpulkan paksa oleh admin',
-  HITUNGAN_DIUNGGAH: 'Foto/PDF lembar hitungan diunggah',
-  HITUNGAN_DIHAPUS: 'Foto/PDF lembar hitungan dihapus siswa',
   RESET_LOGIN: 'Sesi login direset admin/pengawas',
   TOKEN_DIUBAH: 'Token diubah',
   NILAI_DIUBAH: 'Nilai diisi/diubah',
@@ -75,8 +79,10 @@ export const LABEL_LOG: Record<string, string> = {
   PASSWORD_DIUBAH: 'Password diubah oleh pemilik akun',
   PASSWORD_DIRESET: 'Password direset admin ke tanggal lahir',
   PENGAWAS_DIATUR: 'Pengawas sesi diatur',
+  ATUR_DURASI_UNGGAH: 'Durasi unggah foto hitungan sesi diubah',
   BERITA_ACARA_DISIMPAN: 'Berita acara disimpan',
   BERITA_ACARA_FINAL: 'Berita acara difinalkan',
+  ADMIN_DIBUAT_SETUP: 'Admin Utama pertama dibuat lewat setup',
 };
 
 export const KODE_PELANGGARAN = new Set(['KELUAR_TAB', 'PRINTSCREEN_TERDETEKSI', 'SIRINE_DIBUNYIKAN', 'KELUAR_LAYAR_PENUH']);

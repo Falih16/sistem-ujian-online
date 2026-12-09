@@ -40,8 +40,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ pesertaI
   const lama = p.nilai?.nilaiAkhir ?? null;
   const tersimpan = await prisma.nilai.upsert({
     where: { pesertaId: id },
-    create: { pesertaId: id, poinEsai: JSON.stringify(poinEsai), nilaiAkhir: v.nilai, catatan: b.catatan || null, diisiOleh: a.guru.nama },
-    update: { poinEsai: JSON.stringify(poinEsai), nilaiAkhir: v.nilai, catatan: b.catatan || null, diisiOleh: a.guru.nama },
+    create: { pesertaId: id, poinEsai, nilaiAkhir: v.nilai, catatan: b.catatan || null, diisiOleh: a.guru.nama },
+    update: { poinEsai, nilaiAkhir: v.nilai, catatan: b.catatan || null, diisiOleh: a.guru.nama },
   });
   await catatLog({
     kode: 'NILAI_DIUBAH',
