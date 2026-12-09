@@ -1,5 +1,6 @@
 // Kunci nilai per kelas pada satu sesi (beserta susulannya), disimpan di SesiKelas milik sesi induk (Reguler).
 import { prisma } from './db';
+import { objekJson } from './kolomJson';
 
 export type KunciNilai = { sejak: Date; oleh: string };
 
@@ -21,8 +22,14 @@ export async function riwayatKunci(sesiIndukId: number, kelasId: number, batas =
     take: 200,
   });
   return log
-    .map((l) => ({ l, d: JSON.parse(l.data) as { kelasId?: number; guru?: string; alasan?: string } }))
+    .map((l) => ({ l, d: objekJson(l.data) }))
     .filter(({ d }) => d.kelasId === kelasId)
     .slice(0, batas)
-    .map(({ l, d }) => ({ id: l.id, waktu: l.waktu.toISOString(), kode: l.kode, oleh: d.guru ?? '', alasan: d.alasan ?? null }));
+    .map(({ l, d }) => ({
+      id: l.id,
+      waktu: l.waktu.toISOString(),
+      kode: l.kode,
+      oleh: typeof d.guru === 'string' ? d.guru : '',
+      alasan: typeof d.alasan === 'string' ? d.alasan : null,
+    }));
 }

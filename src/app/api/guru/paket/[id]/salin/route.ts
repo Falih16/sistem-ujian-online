@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { guruLogin } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { LABEL_JENIS_UJIAN } from '@/lib/format';
+import { daftarTeks } from '@/lib/kolomJson';
 import { catatLog, konteksDari } from '@/lib/log';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -50,7 +51,7 @@ export async function POST(req: Request, { params }: Ctx) {
           nomor: s.nomor,
           tipe: s.tipe,
           teks: s.teks,
-          gambar: s.gambar,
+          gambar: daftarTeks(s.gambar),
           bobot: s.bobot,
           hitungan: s.hitungan,
           pedoman: s.pedoman,

@@ -114,13 +114,18 @@ describe('skor sebagian PGK', () => {
 
 describe('koreksi esai per nomor', () => {
   it('mengganti poin satu soal tanpa menyentuh soal lain', () => {
-    expect(gantiPoinEsai('{"7":2,"8":1}', 8, 3)).toEqual({ poinEsai: { '7': 2, '8': 3 }, lama: 1 });
+    expect(gantiPoinEsai({ '7': 2, '8': 1 }, 8, 3)).toEqual({ poinEsai: { '7': 2, '8': 3 }, lama: 1 });
   });
 
-  it('null mengosongkan poin (belum dinilai); JSON kosong atau rusak dianggap {}', () => {
-    expect(gantiPoinEsai('{"7":2,"8":1}', 8, null)).toEqual({ poinEsai: { '7': 2 }, lama: 1 });
-    expect(gantiPoinEsai(null, 5, 1.5)).toEqual({ poinEsai: { '5': 1.5 }, lama: null });
-    expect(gantiPoinEsai('rusak', 5, 1).poinEsai).toEqual({ '5': 1 });
+  it('null mengosongkan poin (belum dinilai); siswa yang belum punya baris Nilai dianggap {}', () => {
+    expect(gantiPoinEsai({ '7': 2, '8': 1 }, 8, null)).toEqual({ poinEsai: { '7': 2 }, lama: 1 });
+    expect(gantiPoinEsai(undefined, 5, 1.5)).toEqual({ poinEsai: { '5': 1.5 }, lama: null });
+  });
+
+  it('kolom Json yang bukan objek dianggap {}, sama seperti rekap membacanya', () => {
+    expect(gantiPoinEsai('{"7":2}', 5, 1)).toEqual({ poinEsai: { '5': 1 }, lama: null });
+    expect(gantiPoinEsai([4, 2], 5, 1)).toEqual({ poinEsai: { '5': 1 }, lama: null });
+    expect(gantiPoinEsai(null, 5, 1)).toEqual({ poinEsai: { '5': 1 }, lama: null });
   });
 
   it('poin harus angka 0..bobot (desimal boleh); null = belum dinilai', () => {

@@ -1,5 +1,6 @@
 // Impor soal massal dari Excel (templat resmi). Word belum didukung.
 // Gambar tidak lewat Excel: guru menambahkannya setelah impor lewat form ubah soal.
+import type { TipeSoal } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { masalahIsiSoal } from './aturanSoal';
 
@@ -11,11 +12,11 @@ export type SelBaris = Partial<Record<KolomImpor, string>>;
 export const MAKS_BARIS_IMPOR = 300;
 const HURUF = ['A', 'B', 'C', 'D', 'E'];
 
-export type SoalImpor = { tipe: string; teks: string; bobot: number; hitungan: boolean; pedoman: string | null; opsi: { teks: string; benar: boolean }[] };
+export type SoalImpor = { tipe: TipeSoal; teks: string; bobot: number; hitungan: boolean; pedoman: string | null; opsi: { teks: string; benar: boolean }[] };
 /** Satu baris Excel: `soal` terisi bila lolos pemeriksaan; `ringkas` untuk tabel pratinjau. */
 export type BarisImpor = { baris: number; soal: SoalImpor | null; masalah: string[]; ringkas: { tipe: string; teks: string; kunci: string; bobot: string } };
 
-const ALIAS_TIPE: Record<string, string> = {
+const ALIAS_TIPE: Record<string, TipeSoal> = {
   PG: 'PG',
   'PILIHAN GANDA': 'PG',
   PGK: 'PGK',

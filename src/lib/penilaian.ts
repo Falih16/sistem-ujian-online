@@ -1,5 +1,6 @@
 // Skor saran (NILAI-03, NILAI-04).
 import type { Prisma } from '@prisma/client';
+import { poinEsaiDariJson } from './kolomJson';
 
 export type SoalNilai = {
   id: number;
@@ -106,12 +107,14 @@ export function validasiPoinEsai(poin: unknown, bobot: number): { ok: true; poin
   return { ok: true, poin };
 }
 
-/** Koreksi per nomor: ganti poin satu soal di JSON Nilai.poinEsai tanpa menyentuh soal lain; null menghapusnya (belum dinilai). */
-export function gantiPoinEsai(json: string | null | undefined, soalId: number, poin: number | null) {
-  const isi = parseIsi(json ?? '{}');
-  const poinEsai: Record<string, number> = isi && typeof isi === 'object' && !Array.isArray(isi) ? { ...(isi as Record<string, number>) } : {};
+/**
+ * Koreksi per nomor: ganti poin satu soal di Nilai.poinEsai tanpa menyentuh soal lain; null menghapusnya (belum dinilai).
+ * Kolom dibaca dengan poinEsaiDariJson() seperti rekap, dan hasilnya objek baru yang disimpan apa adanya (tanpa JSON.stringify).
+ */
+export function gantiPoinEsai(nilai: Prisma.JsonValue | undefined, soalId: number, poin: number | null) {
+  const poinEsai = poinEsaiDariJson(nilai);
   const kunci = String(soalId);
-  const lama = typeof poinEsai[kunci] === 'number' ? poinEsai[kunci] : null;
+  const lama = poinEsai[kunci] ?? null;
   if (poin === null) delete poinEsai[kunci];
   else poinEsai[kunci] = poin;
   return { poinEsai, lama };

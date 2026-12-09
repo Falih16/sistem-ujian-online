@@ -7,9 +7,9 @@ export function awalanPengunggah(guruId: number) {
   return `g${guruId}-`;
 }
 
-/** Paket yang memakai gambar ini. `Soal.gambar` berupa JSON array nama file, jadi nama dicari lengkap dengan tanda kutip. */
+/** Paket yang memakai gambar ini. `Soal.gambar` berupa array Json nama file; `array_contains` hanya cocok dengan nama yang persis sama. */
 async function paketPemakai(nama: string) {
-  const soal = await prisma.soal.findMany({ where: { gambar: { contains: JSON.stringify(nama) } }, select: { paketId: true } });
+  const soal = await prisma.soal.findMany({ where: { gambar: { array_contains: [nama] } }, select: { paketId: true } });
   return [...new Set(soal.map((s) => s.paketId))];
 }
 
