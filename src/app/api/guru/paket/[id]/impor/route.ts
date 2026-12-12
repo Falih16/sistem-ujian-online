@@ -45,7 +45,7 @@ export async function POST(req: Request, { params }: Ctx) {
             bobot: s.bobot,
             hitungan: s.hitungan,
             pedoman: s.pedoman,
-            gambar: '[]',
+            gambar: [],
             opsi: { create: s.opsi.map((o, urutan) => ({ ...o, urutan })) },
           },
         });

@@ -1,20 +1,27 @@
 import { NextResponse } from 'next/server';
 import { aksesAdmin } from '@/lib/adminApi';
-import { validasiMenitUnggah } from '@/lib/aturanHitungan';
 import { GalatApi, jawabGalatApi } from '@/lib/guruApi';
 import { catatLog, konteksDari } from '@/lib/log';
 import { setPengaturan } from '@/lib/settings';
+import { DURASI_UNGGAH_MAKS, DURASI_UNGGAH_MIN } from '@/lib/unggahFoto';
+
+export const dynamic = 'force-dynamic';
+
+async function aksesAdminUtama() {
+  const a = await aksesAdmin();
+  if (a.admin.peran !== 'UTAMA') throw new GalatApi(403, 'Hanya Admin Utama yang dapat mengubah pengaturan.');
+  return a;
+}
 
 /**
- * WAKTU-05: toleransi diatur Admin Utama. Juga sakelar fitur ganti password dan lama jendela unggah foto hitungan
- * (docs/PEMBAGIAN-TUGAS.md Raka #15). Hanya bagian yang dikirim yang diubah.
+ * WAKTU-05: toleransi diatur Admin Utama. Juga sakelar fitur ganti password, suara sirine (Jo #4/#7),
+ * dan default durasi unggah foto hitungan (Jo #2). Hanya bagian yang dikirim yang diubah.
  */
 export async function POST(req: Request) {
   try {
-    const a = await aksesAdmin();
-    if (a.admin.peran !== 'UTAMA') throw new GalatApi(403, 'Hanya Admin Utama yang dapat mengubah pengaturan.');
+    const a = await aksesAdminUtama();
     const b = await req.json();
-    const diubah: Record<string, unknown> = {};
+    const diubah: Record<string, number | boolean> = {};
 
     if (b.toleransiEditMenit !== undefined || b.toleransiKumpulMenit !== undefined) {
       const edit = Math.round(Number(b.toleransiEditMenit));
@@ -31,11 +38,20 @@ export async function POST(req: Request) {
       diubah.gantiPasswordAktif = b.gantiPasswordAktif;
     }
 
-    if (b.menitUnggahHitungan !== undefined) {
-      const v = validasiMenitUnggah(b.menitUnggahHitungan);
-      if (!v.ok) throw new GalatApi(400, v.pesan);
-      await setPengaturan('menitUnggahHitungan', v.menit);
-      diubah.menitUnggahHitungan = v.menit;
+    if (b.suaraSirine !== undefined) {
+      if (typeof b.suaraSirine !== 'boolean') throw new GalatApi(400, 'Permintaan tidak valid.');
+      await setPengaturan('suaraSirine', b.suaraSirine);
+      diubah.suaraSirine = b.suaraSirine;
+    }
+
+    // Jo #2: default jendela unggah foto hitungan setelah jam selesai sesi; bisa ditimpa per sesi oleh admin/pengawas.
+    if (b.durasiUnggahFotoMenit !== undefined) {
+      const menit = b.durasiUnggahFotoMenit;
+      if (typeof menit !== 'number' || !Number.isInteger(menit) || menit < DURASI_UNGGAH_MIN || menit > DURASI_UNGGAH_MAKS) {
+        throw new GalatApi(400, `Durasi unggah foto hitungan harus bilangan bulat ${DURASI_UNGGAH_MIN}–${DURASI_UNGGAH_MAKS} menit.`);
+      }
+      await setPengaturan('durasiUnggahFotoMenit', menit);
+      diubah.durasiUnggahFotoMenit = menit;
     }
 
     if (Object.keys(diubah).length === 0) throw new GalatApi(400, 'Tidak ada pengaturan yang diubah.');

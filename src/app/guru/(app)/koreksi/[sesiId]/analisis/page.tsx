@@ -7,6 +7,7 @@ import { analisisButir } from '@/lib/analisisButir';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { angkaDesimal, desimal2, LABEL_TIPE_SOAL } from '@/lib/format';
+import { poinEsaiDariJson } from '@/lib/kolomJson';
 import { parseIsi } from '@/lib/penilaian';
 import { rekapKelas } from '@/lib/rekap';
 
@@ -55,7 +56,7 @@ export default async function AnalisisButir({ params, searchParams }: { params: 
     peserta.map((p) => ({
       id: p.id,
       jawaban: new Map(p.jawaban.map((j) => [j.soalId, parseIsi(j.isi)])),
-      poinEsai: JSON.parse(p.nilai?.poinEsai ?? '{}') as Record<string, number>,
+      poinEsai: poinEsaiDariJson(p.nilai?.poinEsai),
     })),
     sesi.paket,
   );

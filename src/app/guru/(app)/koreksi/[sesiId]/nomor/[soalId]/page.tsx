@@ -6,6 +6,7 @@ import { JudulHalaman } from '@/components/StafShell';
 import { nomorLayarSiswa } from '@/lib/acak';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { daftarTeks, poinEsaiDariJson } from '@/lib/kolomJson';
 import { kunciNilaiKelas } from '@/lib/kunciNilai';
 import { lampiranPeserta, type LampiranTampil } from '@/lib/lampiranHitungan';
 import { parseIsi } from '@/lib/penilaian';
@@ -54,7 +55,7 @@ export default async function KoreksiNomor({
     for (const ps of seed) nomorLayar.set(ps.id, nomorLayarSiswa(semuaSoal, ps.seed, true).get(soal.id) ?? soal.nomor);
   }
   const teks = new Map(jawaban.map((j) => [j.pesertaId, parseIsi(j.isi)]));
-  const poin = new Map(nilai.map((n) => [n.pesertaId, (parseIsi(n.poinEsai) as Record<string, unknown> | null)?.[String(soal.id)]]));
+  const poin = new Map(nilai.map((n) => [n.pesertaId, poinEsaiDariJson(n.poinEsai)[String(soal.id)]]));
   const href = (soalId: number) => `/guru/koreksi/${sesiId}/nomor/${soalId}?kelas=${kelasId}`;
 
   return (
@@ -81,7 +82,7 @@ export default async function KoreksiNomor({
       <KoreksiPerNomor
         key={soal.id}
         kunci={kunci ? { sejak: kunci.sejak.toISOString(), oleh: kunci.oleh } : null}
-        soal={{ id: soal.id, nomor: soal.nomor, teks: soal.teks, gambar: JSON.parse(soal.gambar) as string[], bobot: soal.bobot, hitungan: soal.hitungan, pedoman: soal.pedoman }}
+        soal={{ id: soal.id, nomor: soal.nomor, teks: soal.teks, gambar: daftarTeks(soal.gambar), bobot: soal.bobot, hitungan: soal.hitungan, pedoman: soal.pedoman }}
         baris={ikut.map((b) => {
           const isi = teks.get(b.pesertaId);
           const p = poin.get(b.pesertaId);

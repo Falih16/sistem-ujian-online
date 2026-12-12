@@ -1,20 +1,7 @@
-export type OpsiSiswa = { id: number; teks: string };
-export type SoalSiswa = {
-  id: number;
-  nomor: number;
-  tipe: 'PG' | 'PGK' | 'BS' | 'ESAI' | string;
-  teks: string;
-  gambar: string[];
-  hitungan: boolean;
-  opsi: OpsiSiswa[];
-};
-export type IsiJawaban = number | number[] | string | null;
-export type JawabanSiswa = { isi: IsiJawaban; ragu: boolean };
+import type { JawabanSiswa, SoalSiswa } from '@/lib/tipeUjian';
 
-/** Lampiran foto/PDF lembar hitungan milik siswa (lihat src/lib/aturanHitungan.ts). */
-export type LampiranSiswa = { id: number; tipe: string; ukuran: number; createdAt: string };
-/** Jendela unggah setelah kumpul. `batas` null bila fitur nonaktif. */
-export type InfoUnggah = { batas: string | null; maks: number; lampiran: LampiranSiswa[] };
+// P3-20: tipe data murni dipindah ke `src/lib/tipeUjian.ts`; di-re-export di sini agar impor komponen yang ada tetap jalan.
+export type { IsiJawaban, JawabanSiswa, OpsiSiswa, SoalSiswa } from '@/lib/tipeUjian';
 
 export function terjawab(s: SoalSiswa, j?: JawabanSiswa) {
   if (!j || j.isi == null) return false;

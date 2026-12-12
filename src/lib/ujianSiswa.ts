@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
-import { acakDeterministik, urutkanSoal } from './acak';
+import { acakDeterministik, acakPerTipe } from './acak';
 import { siswaLogin } from './auth';
 import { prisma } from './db';
+import { idSah } from './idParam';
+import { daftarTeks } from './kolomJson';
 import { parseIsi } from './penilaian';
 import { getPengaturan } from './settings';
 import { batasEdit, batasKumpul, faseSesi } from './waktu';
@@ -28,6 +30,8 @@ export function jawabGalat(e: unknown) {
 export async function konteksUjian(sesiId: number) {
   const login = await siswaLogin();
   if (!login) throw new GalatUjian(401, 'Sesi login berakhir. Silakan login kembali.', 'LOGIN');
+  // P3-15: `sesiId` dari URL yang bukan bilangan bulat positif (mis. NaN) dijawab seperti peserta tidak ditemukan, bukan galat 500 dari Prisma.
+  if (!idSah(sesiId)) throw new GalatUjian(404, 'Anda tidak terdaftar sebagai peserta sesi ini.');
   const peserta = await prisma.pesertaSesi.findUnique({
     where: { sesiId_siswaId: { sesiId, siswaId: login.siswa.id } },
     include: { sesi: { include: { paket: { include: { mapel: true } } } } },
@@ -61,28 +65,48 @@ export function waktuSesi(sesi: { mulai: Date; selesai: Date }, t: Awaited<Retur
 }
 
 /**
- * Soal untuk perangkat siswa: tanpa kunci, opsi PG/PGK diacak per siswa (SOAL-10).
- * Bila paket mengaktifkan `acakSoal`, urutan soal juga diacak per siswa di dalam jenisnya (urutkanSoal).
- * `nomor` tetap nomor asli guru (dipakai log & koreksi); layar siswa menampilkan posisi 1..n.
+ * Soal untuk perangkat siswa, tanpa kunci jawaban. Pengacakan per siswa mengikuti sakelar paket:
+ * opsi PG/PGK (`acakOpsi`, SOAL-10) dan urutan soal di dalam kelompok tipe yang sama (`acakSoal`, Jo #1).
+ * `nomor` adalah nomor tampil di perangkat siswa (urutan setelah diacak), sedangkan `nomorAsli` nomor di paket.
+ * Log, koreksi, dan rekap tetap memakai nomor asli dari database.
  */
-export async function soalUntukSiswa(paket: { id: number; acakSoal: boolean }, seed: number) {
-  const soal = await prisma.soal.findMany({
-    where: { paketId: paket.id },
-    orderBy: { nomor: 'asc' },
-    include: { opsi: { orderBy: { urutan: 'asc' } } },
-  });
-  return urutkanSoal(soal, seed, paket.acakSoal).map((s) => {
+export async function soalUntukSiswa(paketId: number, seed: number) {
+  const [paket, soal] = await Promise.all([
+    prisma.paketSoal.findUniqueOrThrow({ where: { id: paketId }, select: { acakSoal: true, acakOpsi: true } }),
+    prisma.soal.findMany({
+      where: { paketId },
+      orderBy: { nomor: 'asc' },
+      include: { opsi: { orderBy: { urutan: 'asc' } } },
+    }),
+  ]);
+  const urutan = paket.acakSoal ? acakPerTipe(soal, seed) : soal;
+  return urutan.map((s, i) => {
     const opsi = s.opsi.map((o) => ({ id: o.id, teks: o.teks }));
     return {
       id: s.id,
-      nomor: s.nomor,
+      nomor: i + 1,
+      nomorAsli: s.nomor,
       tipe: s.tipe,
       teks: s.teks,
-      gambar: JSON.parse(s.gambar) as string[],
+      gambar: daftarTeks(s.gambar),
       hitungan: s.hitungan,
-      opsi: s.tipe === 'PG' || s.tipe === 'PGK' ? acakDeterministik(opsi, seed, s.id) : opsi,
+      opsi: paket.acakOpsi && (s.tipe === 'PG' || s.tipe === 'PGK') ? acakDeterministik(opsi, seed, s.id) : opsi,
     };
   });
+}
+
+/** Apakah paket punya soal hitungan (Jo #2). Cukup satu baris, tanpa memuat isi soal (P3-45). */
+export async function adaSoalHitungan(paketId: number) {
+  return (await prisma.soal.findFirst({ where: { paketId, hitungan: true }, select: { id: true } })) !== null;
+}
+
+/**
+ * Jumlah soal dan penanda soal hitungan untuk langkah KONFIRMASI (P3-45). Langkah itu tidak butuh isi soal,
+ * jadi cukup query ringan yang berjalan paralel, bukan `soalUntukSiswa()` yang memuat semua soal dan opsi.
+ */
+export async function ringkasanSoal(paketId: number) {
+  const [jumlahSoal, adaHitungan] = await Promise.all([prisma.soal.count({ where: { paketId } }), adaSoalHitungan(paketId)]);
+  return { jumlahSoal, adaHitungan };
 }
 
 export async function jawabanPeserta(pesertaId: number) {

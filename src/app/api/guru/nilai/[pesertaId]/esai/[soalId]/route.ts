@@ -37,8 +37,8 @@ export async function PUT(req: Request, { params }: Ctx) {
     if (lama === poin) return { lama, versi: nilai?.updatedAt ?? null, berubah: false };
     const baru = await tx.nilai.upsert({
       where: { pesertaId: id },
-      create: { pesertaId: id, poinEsai: JSON.stringify(poinEsai), diisiOleh: a.guru.nama },
-      update: { poinEsai: JSON.stringify(poinEsai), diisiOleh: a.guru.nama },
+      create: { pesertaId: id, poinEsai, diisiOleh: a.guru.nama },
+      update: { poinEsai, diisiOleh: a.guru.nama },
     });
     return { lama, versi: baru.updatedAt, berubah: true };
   });

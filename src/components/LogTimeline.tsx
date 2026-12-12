@@ -1,13 +1,14 @@
-import { AlertTriangle, Clock, Edit3, LogOut, Siren } from 'lucide-react';
+import { AlertTriangle, Clock, Edit3, Lock, LogOut } from 'lucide-react';
 import { prisma } from '@/lib/db';
-import { angkaDesimal, durasi, jam, LABEL_KEHADIRAN, LABEL_CARA_KUMPUL, tanggalPendek, ukuranBerkas } from '@/lib/format';
-import { KODE_PELANGGARAN, LABEL_LOG } from '@/lib/log';
+import { angkaDesimal, durasi, jam, LABEL_KEHADIRAN, LABEL_CARA_KUMPUL, tanggalPendek } from '@/lib/format';
+import { objekJson } from '@/lib/kolomJson';
+import { KODE_CATATAN_LAMA, KODE_PELANGGARAN, LABEL_LOG } from '@/lib/log';
 
 const WARNA: Record<string, string> = {
   KELUAR_TAB: 'bg-rose-500',
   SIRINE_DIBUNYIKAN: 'bg-rose-700',
-  PRINTSCREEN_TERDETEKSI: 'bg-rose-500',
-  KELUAR_LAYAR_PENUH: 'bg-amber-500',
+  PRINTSCREEN_TERDETEKSI: 'bg-slate-400',
+  KELUAR_LAYAR_PENUH: 'bg-slate-400',
   KEMBALI_TAB: 'bg-amber-400',
   TOKEN_SALAH: 'bg-amber-500',
   LOGIN_DITOLAK_SESI_AKTIF: 'bg-amber-500',
@@ -19,8 +20,6 @@ const WARNA: Record<string, string> = {
   KUMPUL_MANUAL: 'bg-emerald-600',
   KUMPUL_OTOMATIS: 'bg-emerald-600',
   KUMPUL_PAKSA_ADMIN: 'bg-emerald-600',
-  HITUNGAN_DIUNGGAH: 'bg-emerald-500',
-  HITUNGAN_DIHAPUS: 'bg-slate-400',
 };
 
 function rincian(kode: string, data: Record<string, unknown>) {
@@ -41,9 +40,6 @@ function rincian(kode: string, data: Record<string, unknown>) {
   if (kode === 'POIN_ESAI_DIUBAH') {
     const poin = (v: unknown) => (typeof v === 'number' ? angkaDesimal(v) : '—');
     b.push(`poin ${poin(data.lama)} → ${poin(data.baru)} oleh ${data.guru}`);
-  }
-  if ((kode === 'HITUNGAN_DIUNGGAH' || kode === 'HITUNGAN_DIHAPUS') && typeof data.ukuran === 'number') {
-    b.push(`${data.tipe === 'application/pdf' ? 'PDF' : 'Foto'} · ${ukuranBerkas(data.ukuran)}`);
   }
   if (data.alasan) b.push(String(data.alasan));
   if (data.jenis) b.push(String(data.jenis));
@@ -119,9 +115,9 @@ export async function LogTimeline({ pesertaId }: { pesertaId: number }) {
             <div className="text-xs text-slate-500">perubahan jawaban</div>
           </div>
           <div className="kartu p-3">
-            <Siren className="h-4 w-4 text-rose-600" />
+            <Lock className="h-4 w-4 text-rose-600" />
             <div className="mt-1 font-heading text-2xl font-bold">{p.sirine ? 'Ya' : 'Tidak'}</div>
-            <div className="text-xs text-slate-500">sirine dibunyikan</div>
+            <div className="text-xs text-slate-500">mencapai pelanggaran ke-3 (kunci berat)</div>
           </div>
         </div>
         <p className="text-xs text-slate-500">Log dicatat dengan jam server dan tidak dapat diubah atau dihapus melalui aplikasi.</p>
@@ -132,7 +128,7 @@ export async function LogTimeline({ pesertaId }: { pesertaId: number }) {
         </h3>
         <ol className="relative border-l-2 border-slate-200 pl-5">
           {logs.map((l) => {
-            const data = JSON.parse(l.data) as Record<string, unknown>;
+            const data = objekJson(l.data);
             const langgar = KODE_PELANGGARAN.has(l.kode);
             return (
               <li key={l.id} className="relative pb-3">
@@ -140,6 +136,7 @@ export async function LogTimeline({ pesertaId }: { pesertaId: number }) {
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="angka font-mono text-xs text-slate-500">{jam(l.waktu, true)}</span>
                   <span className={`text-sm font-semibold ${langgar ? 'text-rose-700' : 'text-slate-900'}`}>{LABEL_LOG[l.kode] ?? l.kode}</span>
+                  {KODE_CATATAN_LAMA.has(l.kode) && <span className="lencana bg-slate-100 text-slate-500">catatan lama, bukan pelanggaran</span>}
                   {l.aktorTipe !== 'SISWA' && <span className="lencana bg-slate-100 text-slate-600">{({ SISTEM: 'Sistem', ADMIN: 'Admin', GURU: 'Guru', ANONIM: 'Anonim' } as Record<string, string>)[l.aktorTipe]}</span>}
                 </div>
                 <div className="text-xs text-slate-600">

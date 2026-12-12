@@ -1,4 +1,4 @@
-// Pengacakan deterministik per siswa: opsi (SOAL-10) dan urutan soal per jenis. Urutan sama setiap kali dimuat ulang.
+// Pengacakan opsi yang deterministik per siswa (SOAL-10): urutan sama setiap kali dimuat ulang.
 
 function mulberry32(a: number) {
   return function () {
@@ -20,32 +20,32 @@ export function acakDeterministik<T>(items: T[], seed: number, salt: number): T[
   return arr;
 }
 
-/** Urutan kelompok jenis soal bila urutan soal diacak. */
-export const URUTAN_JENIS = ['PG', 'PGK', 'BS', 'ESAI'];
-
-/**
- * Urutan soal untuk satu siswa. `soal` sudah urut menurut nomor guru.
- * - `acak` mati: urutan guru dipertahankan.
- * - `acak` hidup: soal dikelompokkan PG → PGK → BS → ESAI, lalu diacak hanya di dalam kelompoknya.
- *   Deterministik per `seed` (peserta.seed), jadi urutan tetap sama setelah reload. Tiap kelompok punya salt sendiri
- *   (-1..-4, negatif agar tidak pernah sama dengan salt opsi = id soal), sehingga menambah soal esai tidak mengubah urutan PG.
- *   Jenis di luar daftar (seharusnya tidak ada) ditaruh paling akhir tanpa diacak, supaya tidak ada soal yang hilang.
- * Belum ada kode PRD untuk aturan ini; rujukannya docs/PEMBAGIAN-TUGAS.md (Jo #1, Gusti #4).
- */
-export function urutkanSoal<T extends { tipe: string }>(soal: T[], seed: number, acak: boolean): T[] {
-  if (!acak) return [...soal];
-  const terurut = URUTAN_JENIS.flatMap((tipe, i) => acakDeterministik(soal.filter((s) => s.tipe === tipe), seed, -(i + 1)));
-  return [...terurut, ...soal.filter((s) => !URUTAN_JENIS.includes(s.tipe))];
-}
-
-/**
- * Nomor yang dilihat siswa (posisi 1..n dalam urutannya) untuk tiap soal: Map id soal → nomor di layar.
- * Dipakai halaman koreksi agar guru bisa mencocokkan nomor yang ditulis siswa di kertas/foto hitungan. `soal` urut menurut nomor guru.
- */
-export function nomorLayarSiswa<T extends { id: number; tipe: string }>(soal: T[], seed: number, acak: boolean) {
-  return new Map(urutkanSoal(soal, seed, acak).map((s, i) => [s.id, i + 1]));
-}
-
 export function seedAcak() {
   return Math.floor(Math.random() * 2 ** 31);
+}
+
+/**
+ * Acak urutan soal per siswa, hanya di dalam kelompok tipe yang sama (Jo #1).
+ * Posisi setiap tipe tidak berubah: posisi yang tadinya PG tetap diisi soal PG, dan seterusnya,
+ * sehingga tidak ada soal yang pindah kelompok dan susunan kelompok tetap seperti yang disusun guru.
+ * Deterministik per seed, jadi urutannya sama setelah reload.
+ */
+export function acakPerTipe<T extends { tipe: string }>(soal: T[], seed: number): T[] {
+  const perTipe = new Map<string, T[]>();
+  for (const s of soal) perTipe.set(s.tipe, [...(perTipe.get(s.tipe) ?? []), s]);
+  // Salt negatif agar tidak sama dengan salt pengacakan opsi (memakai id soal yang selalu positif).
+  const teracak = new Map([...perTipe].map(([tipe, daftar], i) => [tipe, acakDeterministik(daftar, seed, -(i + 1))]));
+  return soal.map((s) => teracak.get(s.tipe)!.shift()!);
+}
+
+/**
+ * Nomor yang dilihat siswa untuk tiap soal: Map id soal → nomor tampil (posisi 1..n di perangkat siswa).
+ * Dipakai halaman koreksi (Gusti) agar guru bisa mencocokkan nomor yang ditulis siswa di kertas/foto hitungan.
+ * Harus sama persis dengan `nomor` dari soalUntukSiswa() (src/lib/ujianSiswa.ts): `soal` diurutkan menurut nomor paket
+ * (urutan salt tiap tipe bergantung padanya), dan diacak dengan acakPerTipe() hanya bila `PaketSoal.acakSoal` aktif.
+ * Kesamaan keduanya dijaga tests/nomorLayar.test.ts.
+ */
+export function nomorLayarSiswa<T extends { id: number; tipe: string }>(soal: T[], seed: number, acakSoal: boolean) {
+  const urutan = acakSoal ? acakPerTipe(soal, seed) : soal;
+  return new Map(urutan.map((s, i) => [s.id, i + 1]));
 }

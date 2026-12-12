@@ -3,13 +3,13 @@ node_modules
 next-env.d.ts
 *.tsbuildinfo
 .env
+# Sisa database SQLite dari masa demo (sebelum pindah ke PostgreSQL)
 data/*.db
 data/*.db-journal
 data/*.db-wal
 data/*.db-shm
 data/uploads/*
 !data/uploads/.gitkeep
-data/hitungan/
 certificates
 certs/*.pem
 .claude/settings.local.json

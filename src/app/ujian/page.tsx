@@ -4,11 +4,11 @@ import { TombolGantiPassword } from '@/components/GantiPassword';
 import { HitungMundur } from '@/components/HitungMundur';
 import { Lambang } from '@/components/Logo';
 import { TombolKeluar } from '@/components/TombolKeluar';
-import { batasUnggah } from '@/lib/aturanHitungan';
 import { wajibSiswa } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { isoTanggalWIB, jam, tanggal } from '@/lib/format';
 import { getPengaturan } from '@/lib/settings';
+import { batasUnggahFoto, durasiUnggahEfektif, statusUnggah } from '@/lib/unggahFoto';
 import { faseSesi } from '@/lib/waktu';
 
 export const dynamic = 'force-dynamic';
@@ -80,8 +80,11 @@ export default async function BerandaSiswa() {
             const fase = faseSesi(p.sesi, t, now);
             const sudah = !!p.jamKumpul;
             const bisaMasuk = !sudah && (fase === 'BERLANGSUNG' || (!!p.jamMasuk && fase !== 'BELUM_MULAI' && fase !== 'DITUTUP'));
-            const batasFoto = sudah && p.jamMasuk && paketHitungan.has(p.sesi.paketId) ? batasUnggah(p.jamKumpul, t.menitUnggahHitungan) : null;
-            const bisaUnggah = !!batasFoto && batasFoto > now;
+            // Aturan jendela sama dengan API lampiran (Jo #2): sudah kumpul, sampai N menit setelah jam selesai sesi.
+            const menitFoto = durasiUnggahEfektif(p.sesi.durasiUnggahMenit, t.durasiUnggahFotoMenit).menit;
+            const bisaUnggah =
+              paketHitungan.has(p.sesi.paketId) && statusUnggah({ jamKumpul: p.jamKumpul, selesai: p.sesi.selesai, menit: menitFoto, now }) === 'TERBUKA';
+            const batasFoto = bisaUnggah ? batasUnggahFoto(p.sesi.selesai, menitFoto) : null;
             return (
               <li key={p.id} className="kartu overflow-hidden">
                 <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">

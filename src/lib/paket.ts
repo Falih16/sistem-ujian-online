@@ -1,14 +1,16 @@
+import type { Prisma } from '@prisma/client';
 import { existsSync } from 'fs';
 import path from 'path';
 import { masalahIsiSoal } from './aturanSoal';
 import { prisma } from './db';
+import { daftarTeks } from './kolomJson';
 import { FOLDER_UNGGAHAN } from './unggahan';
 
 export type SoalValidasi = {
   nomor: number;
   tipe: string;
   teks: string;
-  gambar: string;
+  gambar: Prisma.JsonValue;
   bobot: number;
   opsi: { teks: string; benar: boolean }[];
 };
@@ -20,7 +22,7 @@ export function validasiPaket(soal: SoalValidasi[]) {
   for (const s of soal) {
     const n = `Soal ${s.nomor}`;
     for (const m of masalahIsiSoal(s)) masalah.push(`${n}: ${m}`);
-    for (const g of JSON.parse(s.gambar) as string[]) {
+    for (const g of daftarTeks(s.gambar)) {
       if (!existsSync(path.join(FOLDER_UNGGAHAN, g))) masalah.push(`${n}: gambar "${g}" tidak ditemukan, unggah ulang.`);
     }
   }
