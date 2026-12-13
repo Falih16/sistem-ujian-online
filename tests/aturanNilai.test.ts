@@ -4,6 +4,7 @@ import {
   bacaPeriode,
   nilaiPeriode,
   periodeDariTanggal,
+  pilihPesertaPerSiswa,
   susunLeger,
   urutPeriode,
   validasiAlasanBuka,
@@ -60,5 +61,27 @@ describe('leger', () => {
     expect(b.sel.map((x) => x.keadaan)).toEqual(['TIDAK_HADIR', 'BELUM_DINILAI', 'TIDAK_TERDAFTAR']);
     expect(b.rataRata).toBeNull();
     expect(c.sel.every((x) => x.keadaan === 'TIDAK_TERDAFTAR')).toBe(true);
+  });
+});
+
+describe('pilihPesertaPerSiswa (SUS-04)', () => {
+  const tipe = new Map([
+    [1, 'REGULER'],
+    [2, 'SUSULAN'],
+  ]);
+  const [A, B, C] = [{ id: 10 }, { id: 20 }, { id: 30 }];
+
+  it('urut mengikuti siswa, susulan diutamakan, siswa tanpa peserta dilewati', () => {
+    const bSusulan = { id: 101, siswaId: 20, sesiId: 2 };
+    const aReguler = { id: 102, siswaId: 10, sesiId: 1 };
+    const bReguler = { id: 103, siswaId: 20, sesiId: 1 };
+    expect(pilihPesertaPerSiswa([A, B, C], [bSusulan, aReguler, bReguler], tipe)).toEqual([
+      { siswa: A, peserta: aReguler },
+      { siswa: B, peserta: bSusulan },
+    ]);
+  });
+
+  it('kelas tanpa peserta menghasilkan daftar kosong', () => {
+    expect(pilihPesertaPerSiswa([A, B], [], tipe)).toEqual([]);
   });
 });

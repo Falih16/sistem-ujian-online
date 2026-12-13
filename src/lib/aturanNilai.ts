@@ -61,3 +61,23 @@ export function susunLeger<S extends { id: number }>(siswa: S[], kolom: { nilai:
     return { siswa: s, sel, rataRata, jumlahNilai: ada.length };
   });
 }
+
+/**
+ * Baris peserta yang dipakai rekap untuk tiap siswa (SUS-04, P3-47): baris susulan pertama bila ada, selain itu baris pertama.
+ * Urutan hasil mengikuti `siswa`; siswa tanpa baris peserta dilewati. Satu kali lewat dengan Map, tanpa filter/find bersarang.
+ */
+export function pilihPesertaPerSiswa<S extends { id: number }, P extends { siswaId: number; sesiId: number }>(
+  siswa: readonly S[],
+  peserta: readonly P[],
+  tipeSesi: ReadonlyMap<number, string>,
+): { siswa: S; peserta: P }[] {
+  const pilihan = new Map<number, P>();
+  for (const p of peserta) {
+    const ada = pilihan.get(p.siswaId);
+    if (!ada || (tipeSesi.get(ada.sesiId) !== 'SUSULAN' && tipeSesi.get(p.sesiId) === 'SUSULAN')) pilihan.set(p.siswaId, p);
+  }
+  return siswa.flatMap((s) => {
+    const p = pilihan.get(s.id);
+    return p ? [{ siswa: s, peserta: p }] : [];
+  });
+}
