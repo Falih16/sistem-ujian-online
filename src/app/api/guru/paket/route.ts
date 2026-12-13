@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { mengajarMapel } from '@/lib/aturanPenugasan';
 import { prisma } from '@/lib/db';
 import { LABEL_JENIS_UJIAN } from '@/lib/format';
 import { aksesGuru, jawabGalatApi } from '@/lib/guruApi';
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
     const tingkat = String(b.tingkat);
     const jenis = String(b.jenisUjian);
     if (!LABEL_JENIS_UJIAN[jenis]) return NextResponse.json({ pesan: 'Jenis ujian tidak valid.' }, { status: 400 });
-    const boleh = guru.penugasan.some((p) => p.mapelId === mapelId && p.kelas.tingkat === tingkat);
+    const boleh = mengajarMapel(guru.penugasan, mapelId, tingkat);
     if (!boleh) return NextResponse.json({ pesan: 'Anda tidak ditugaskan untuk mapel dan tingkat ini.' }, { status: 403 });
     const mapel = await prisma.mapel.findUniqueOrThrow({ where: { id: mapelId } });
     const p = await prisma.paketSoal.create({

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { mengajarMapel } from '@/lib/aturanPenugasan';
 import { prisma } from '@/lib/db';
 import { LABEL_JENIS_UJIAN } from '@/lib/format';
 import { aksesGuru, jawabGalatApi } from '@/lib/guruApi';
@@ -21,7 +22,7 @@ export async function POST(req: Request, { params }: Ctx) {
       include: { soal: { include: { opsi: { orderBy: { urutan: 'asc' } } }, orderBy: { nomor: 'asc' } } },
     });
     const milikSendiri = sumber?.guruId === guru.id;
-    const dariRekan = sumber?.status === 'FINAL' && guru.penugasan.some((t) => t.mapelId === sumber.mapelId);
+    const dariRekan = sumber?.status === 'FINAL' && mengajarMapel(guru.penugasan, sumber.mapelId);
     if (!sumber || (!milikSendiri && !dariRekan)) return NextResponse.json({ pesan: 'Paket tidak ditemukan.' }, { status: 404 });
 
     const b = await req.json().catch(() => ({}));
@@ -31,7 +32,7 @@ export async function POST(req: Request, { params }: Ctx) {
     if (judul.length > 120) return NextResponse.json({ pesan: 'Judul paket maksimal 120 karakter.' }, { status: 400 });
     if (!LABEL_JENIS_UJIAN[jenis]) return NextResponse.json({ pesan: 'Jenis ujian tidak valid.' }, { status: 400 });
     // Sama dengan membuat paket baru: guru harus ditugaskan pada mapel dan tingkat tujuan.
-    if (!guru.penugasan.some((t) => t.mapelId === sumber.mapelId && t.kelas.tingkat === tingkat)) {
+    if (!mengajarMapel(guru.penugasan, sumber.mapelId, tingkat)) {
       return NextResponse.json({ pesan: 'Anda tidak ditugaskan untuk mapel dan tingkat ini.' }, { status: 403 });
     }
 

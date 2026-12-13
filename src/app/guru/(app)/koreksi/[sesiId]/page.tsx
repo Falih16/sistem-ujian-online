@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { JudulHalaman } from '@/components/StafShell';
 import { PanelKunciNilai } from '@/components/guru/PanelKunciNilai';
 import { alasanTolakKunci } from '@/lib/aturanNilai';
+import { mengampuKelas } from '@/lib/aturanPenugasan';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { idInduk, kunciNilaiKelas, riwayatKunci } from '@/lib/kunciNilai';
@@ -16,7 +17,7 @@ export default async function PesertaKelas({ params, searchParams }: { params: P
   const sesiId = Number((await params).sesiId);
   const kelasId = Number((await searchParams).kelas);
   const sesi = await prisma.sesiUjian.findUnique({ where: { id: sesiId }, include: { paket: true } });
-  if (!sesi || !sesi.ditutupAt || !guru.penugasan.some((p) => p.kelasId === kelasId && p.mapelId === sesi.paket.mapelId)) notFound();
+  if (!sesi || !sesi.ditutupAt || !mengampuKelas(guru.penugasan, kelasId, sesi.paket.mapelId)) notFound();
   const r = await rekapKelas(sesiId, kelasId);
   const esai = await prisma.soal.findMany({ where: { paketId: sesi.paketId, tipe: 'ESAI' }, orderBy: { nomor: 'asc' }, select: { id: true, nomor: true } });
   const kunci = await kunciNilaiKelas(sesi, kelasId);

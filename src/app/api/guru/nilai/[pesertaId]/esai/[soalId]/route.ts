@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { mengampuKelas } from '@/lib/aturanPenugasan';
 import { prisma } from '@/lib/db';
 import { aksesGuru, jawabGalatApi } from '@/lib/guruApi';
 import { kunciNilaiKelas, PESAN_NILAI_TERKUNCI } from '@/lib/kunciNilai';
@@ -18,7 +19,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     const id = Number(pesertaId);
     const p = await prisma.pesertaSesi.findUnique({ where: { id }, include: { siswa: true, sesi: { include: { paket: true } } } });
     // Hak & syarat sama dengan simpan nilai per siswa (PUT /api/guru/nilai/[pesertaId]).
-    if (!p || !guru.penugasan.some((t) => t.kelasId === p.siswa.kelasId && t.mapelId === p.sesi.paket.mapelId)) {
+    if (!p || !mengampuKelas(guru.penugasan, p.siswa.kelasId, p.sesi.paket.mapelId)) {
       return NextResponse.json({ pesan: 'Tidak berhak menilai siswa ini.' }, { status: 403 });
     }
     if (!p.sesi.ditutupAt) return NextResponse.json({ pesan: 'Koreksi dibuka setelah sesi ditutup.' }, { status: 409 });

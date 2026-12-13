@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { alasanTolakKunci, validasiAlasanBuka } from '@/lib/aturanNilai';
+import { mengampuKelas } from '@/lib/aturanPenugasan';
 import { prisma } from '@/lib/db';
 import { aksesGuru, jawabGalatApi } from '@/lib/guruApi';
 import { idInduk } from '@/lib/kunciNilai';
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
     const b = await req.json().catch(() => ({}));
     const kelasId = Number(b.kelasId);
     const sesi = await prisma.sesiUjian.findUnique({ where: { id: Number(b.sesiId) }, include: { paket: true } });
-    if (!sesi || !guru.penugasan.some((t) => t.kelasId === kelasId && t.mapelId === sesi.paket.mapelId)) return jawab('Tidak berhak mengelola nilai kelas ini.', 403);
+    if (!sesi || !mengampuKelas(guru.penugasan, kelasId, sesi.paket.mapelId)) return jawab('Tidak berhak mengelola nilai kelas ini.', 403);
     const indukId = idInduk(sesi);
     const kunciDi = { sesiId_kelasId: { sesiId: indukId, kelasId } };
     const sk = await prisma.sesiKelas.findUnique({ where: kunciDi, include: { sesi: true, kelas: true } });
