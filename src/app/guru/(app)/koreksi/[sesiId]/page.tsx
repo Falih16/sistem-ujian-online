@@ -18,14 +18,13 @@ export default async function PesertaKelas({ params, searchParams }: { params: P
   const kelasId = Number((await searchParams).kelas);
   const sesi = await prisma.sesiUjian.findUnique({ where: { id: sesiId }, include: { paket: true } });
   if (!sesi || !sesi.ditutupAt || !mengampuKelas(guru.penugasan, kelasId, sesi.paket.mapelId)) notFound();
-  const r = await rekapKelas(sesiId, kelasId);
-  const esai = await prisma.soal.findMany({ where: { paketId: sesi.paketId, tipe: 'ESAI' }, orderBy: { nomor: 'asc' }, select: { id: true, nomor: true } });
-  const kunci = await kunciNilaiKelas(sesi, kelasId);
+  // P3-47: rekap, status kunci, dan riwayat kunci dimuat bersamaan; daftar esai diambil dari soal rekap.
+  const [r, kunci, riwayat] = await Promise.all([rekapKelas(sesiId, kelasId), kunciNilaiKelas(sesi, kelasId), riwayatKunci(idInduk(sesi), kelasId)]);
+  const esai = r.soal.filter((s) => s.tipe === 'ESAI');
   const alasanTolak = alasanTolakKunci(
     r.baris.map((b) => ({ nama: b.siswa.nama, jamMasuk: b.jamMasuk, nilaiAkhir: b.nilaiAkhir })),
     r.semuaSesi.filter((x) => x.tipe === 'SUSULAN' && !x.ditutupAt).length,
   );
-  const riwayat = await riwayatKunci(idInduk(sesi), kelasId);
   const lampiran = await jumlahLampiran(r.baris.map((b) => b.pesertaId));
   const warna: Record<string, string> = { HADIR: 'text-emerald-700', TERLAMBAT: 'text-amber-700', TIDAK_HADIR: 'text-rose-700', BELUM: 'text-slate-500' };
   return (
