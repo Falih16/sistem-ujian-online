@@ -16,8 +16,12 @@ export async function pesertaKelas(sesiId: number, kelasId: number) {
     prisma.sesiUjian.findMany({ where: keluarga, include: { paket: true }, orderBy: { mulai: 'asc' } }),
     prisma.kelas.findUniqueOrThrow({ where: { id: kelasId } }),
     prisma.siswa.findMany({ where: { kelasId }, orderBy: { noUrut: 'asc' } }),
-    // Diurutkan supaya baris yang dipilih pilihPesertaPerSiswa() pasti, tidak bergantung urutan fisik tabel.
-    prisma.pesertaSesi.findMany({ where: { sesi: keluarga, siswa: { kelasId } }, include: { nilai: true }, orderBy: { id: 'asc' } }),
+    // Diurutkan menurut jam mulai sesi supaya "susulan terakhir" di pilihPesertaPerSiswa() pasti, tidak bergantung urutan fisik tabel.
+    prisma.pesertaSesi.findMany({
+      where: { sesi: keluarga, siswa: { kelasId } },
+      include: { nilai: true },
+      orderBy: [{ sesi: { mulai: 'asc' } }, { id: 'asc' }],
+    }),
     prisma.penugasan.findFirst({ where: { kelasId, mapelId: sesi.paket.mapelId }, include: { guru: true } }),
   ]);
   const tipeSesi = new Map(semuaSesi.map((s) => [s.id, s.tipe]));
