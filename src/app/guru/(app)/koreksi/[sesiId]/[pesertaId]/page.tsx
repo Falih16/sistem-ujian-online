@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FormKoreksi } from '@/components/guru/FormKoreksi';
 import { nomorLayarSiswa } from '@/lib/acak';
+import { mengampuKelas } from '@/lib/aturanPenugasan';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { daftarTeks, poinEsaiDariJson } from '@/lib/kolomJson';
@@ -32,7 +33,7 @@ export default async function Koreksi({
       sesi: { include: { paket: { include: { mapel: true, soal: { include: { opsi: { orderBy: { urutan: 'asc' } } }, orderBy: { nomor: 'asc' } } } } } },
     },
   });
-  if (!p || !p.sesi.ditutupAt || !guru.penugasan.some((t) => t.kelasId === p.siswa.kelasId && t.mapelId === p.sesi.paket.mapelId)) notFound();
+  if (!p || !p.sesi.ditutupAt || !mengampuKelas(guru.penugasan, p.siswa.kelasId, p.sesi.paket.mapelId)) notFound();
   const dari = Number(sp.dari ?? p.sesiId);
   const rekap = await rekapKelas(dari, p.siswa.kelasId);
   const urut = rekap.baris.filter((b) => b.jamMasuk);

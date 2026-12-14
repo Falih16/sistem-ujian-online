@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { JudulHalaman } from '@/components/StafShell';
 import { TeksKaya } from '@/components/TeksKaya';
 import { analisisButir } from '@/lib/analisisButir';
+import { mengampuKelas } from '@/lib/aturanPenugasan';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { angkaDesimal, desimal2, LABEL_TIPE_SOAL } from '@/lib/format';
@@ -44,7 +45,7 @@ export default async function AnalisisButir({ params, searchParams }: { params: 
     include: { paket: { include: { soal: { include: { opsi: { orderBy: { urutan: 'asc' } } }, orderBy: { nomor: 'asc' } } } } },
   });
   // Akses sama dengan daftar koreksi kelas: sesi sudah ditutup dan guru mengajar mapel ini di kelas tersebut.
-  if (!sesi || !sesi.ditutupAt || !guru.penugasan.some((t) => t.kelasId === kelasId && t.mapelId === sesi.paket.mapelId)) notFound();
+  if (!sesi || !sesi.ditutupAt || !mengampuKelas(guru.penugasan, kelasId, sesi.paket.mapelId)) notFound();
 
   const r = await rekapKelas(sesiId, kelasId);
   const peserta = await prisma.pesertaSesi.findMany({

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { KoreksiPerNomor } from '@/components/guru/KoreksiPerNomor';
 import { JudulHalaman } from '@/components/StafShell';
 import { nomorLayarSiswa } from '@/lib/acak';
+import { mengampuKelas } from '@/lib/aturanPenugasan';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { daftarTeks, poinEsaiDariJson } from '@/lib/kolomJson';
@@ -31,7 +32,7 @@ export default async function KoreksiNomor({
     include: { paket: { include: { soal: { where: { tipe: 'ESAI' }, orderBy: { nomor: 'asc' } } } } },
   });
   // Akses sama dengan daftar koreksi kelas: sesi sudah ditutup dan guru mengajar mapel ini di kelas tersebut.
-  if (!sesi || !sesi.ditutupAt || !guru.penugasan.some((t) => t.kelasId === kelasId && t.mapelId === sesi.paket.mapelId)) notFound();
+  if (!sesi || !sesi.ditutupAt || !mengampuKelas(guru.penugasan, kelasId, sesi.paket.mapelId)) notFound();
   const esai = sesi.paket.soal;
   const soal = esai.find((s) => s.id === Number(idSoal));
   if (!soal) notFound();

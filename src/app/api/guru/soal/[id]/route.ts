@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { GalatApi, aksesPaket, jawabGalatApi, normalSoal } from '@/lib/guruApi';
+import { GalatApi, aksesGuru, aksesPaket, jawabGalatApi, normalSoal } from '@/lib/guruApi';
 
 type Ctx = { params: Promise<{ id: string }> };
 
 async function soalDanAkses(id: number) {
+  // P3-17: tolak akun yang belum login atau wajib ganti password sebelum mencari soal, supaya ada-tidaknya id tidak bocor.
+  const login = await aksesGuru();
   const soal = await prisma.soal.findUnique({ where: { id } });
   if (!soal) throw new GalatApi(404, 'Soal tidak ditemukan.');
-  await aksesPaket(soal.paketId, true);
+  await aksesPaket(soal.paketId, true, login);
   return soal;
 }
 
