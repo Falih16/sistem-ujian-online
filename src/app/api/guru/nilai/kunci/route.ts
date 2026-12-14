@@ -5,7 +5,7 @@ import { prisma } from '@/lib/db';
 import { aksesGuru, jawabGalatApi } from '@/lib/guruApi';
 import { idInduk } from '@/lib/kunciNilai';
 import { catatLog, konteksDari } from '@/lib/log';
-import { rekapKelas } from '@/lib/rekap';
+import { pesertaKelas } from '@/lib/rekap';
 
 const jawab = (pesan: string, status: number) => NextResponse.json({ pesan }, { status });
 
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 
     if (b.aksi === 'KUNCI') {
       if (sk.nilaiDikunciAt) return jawab('Nilai kelas ini sudah dikunci.', 409);
-      const r = await rekapKelas(indukId, kelasId);
+      const r = await pesertaKelas(indukId, kelasId);
       const susulanTerbuka = r.semuaSesi.filter((s) => s.tipe === 'SUSULAN' && !s.ditutupAt).length;
       const alasan = alasanTolakKunci(
         r.baris.map((x) => ({ nama: x.siswa.nama, jamMasuk: x.jamMasuk, nilaiAkhir: x.nilaiAkhir })),

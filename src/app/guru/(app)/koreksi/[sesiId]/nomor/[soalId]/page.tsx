@@ -7,11 +7,11 @@ import { nomorLayarSiswa } from '@/lib/acak';
 import { mengampuKelas } from '@/lib/aturanPenugasan';
 import { wajibGuru } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { daftarTeks, poinEsaiDariJson } from '@/lib/kolomJson';
+import { daftarTeks } from '@/lib/kolomJson';
 import { kunciNilaiKelas } from '@/lib/kunciNilai';
 import { lampiranPeserta, type LampiranTampil } from '@/lib/lampiranHitungan';
 import { parseIsi } from '@/lib/penilaian';
-import { rekapKelas } from '@/lib/rekap';
+import { pesertaKelas } from '@/lib/rekap';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,14 +37,11 @@ export default async function KoreksiNomor({
   const soal = esai.find((s) => s.id === Number(idSoal));
   if (!soal) notFound();
 
-  const r = await rekapKelas(sesiId, kelasId);
-  const kunci = await kunciNilaiKelas(sesi, kelasId);
+  // P3-47: halaman ini hanya butuh daftar peserta dan poin esai, bukan rekap lengkap dengan semua soal dan jawaban.
+  const [r, kunci] = await Promise.all([pesertaKelas(sesiId, kelasId), kunciNilaiKelas(sesi, kelasId)]);
   const ikut = r.baris.filter((b) => b.jamMasuk);
   const ids = ikut.map((b) => b.pesertaId);
-  const [jawaban, nilai] = await Promise.all([
-    prisma.jawaban.findMany({ where: { soalId: soal.id, pesertaId: { in: ids } }, select: { pesertaId: true, isi: true } }),
-    prisma.nilai.findMany({ where: { pesertaId: { in: ids } }, select: { pesertaId: true, poinEsai: true } }),
-  ]);
+  const jawaban = await prisma.jawaban.findMany({ where: { soalId: soal.id, pesertaId: { in: ids } }, select: { pesertaId: true, isi: true } });
   // Soal hitungan: foto lembar hitungan tiap siswa, dan nomor soal ini di layar/kertas masing-masing bila urutan diacak.
   const lampiran = soal.hitungan ? await lampiranPeserta(ids) : new Map<number, LampiranTampil[]>();
   const nomorLayar = new Map<number, number>();
@@ -56,7 +53,7 @@ export default async function KoreksiNomor({
     for (const ps of seed) nomorLayar.set(ps.id, nomorLayarSiswa(semuaSoal, ps.seed, true).get(soal.id) ?? soal.nomor);
   }
   const teks = new Map(jawaban.map((j) => [j.pesertaId, parseIsi(j.isi)]));
-  const poin = new Map(nilai.map((n) => [n.pesertaId, poinEsaiDariJson(n.poinEsai)[String(soal.id)]]));
+  const poin = new Map(ikut.map((b) => [b.pesertaId, b.poinEsai[String(soal.id)]]));
   const href = (soalId: number) => `/guru/koreksi/${sesiId}/nomor/${soalId}?kelas=${kelasId}`;
 
   return (

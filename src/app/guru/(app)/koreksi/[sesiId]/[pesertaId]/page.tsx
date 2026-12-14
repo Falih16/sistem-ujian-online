@@ -10,7 +10,7 @@ import { daftarTeks, poinEsaiDariJson } from '@/lib/kolomJson';
 import { kunciNilaiKelas } from '@/lib/kunciNilai';
 import { lampiranPeserta } from '@/lib/lampiranHitungan';
 import { cekBenar, parseIsi, skorSoal } from '@/lib/penilaian';
-import { rekapKelas } from '@/lib/rekap';
+import { pesertaKelas } from '@/lib/rekap';
 import { getPengaturan } from '@/lib/settings';
 import { batasUnggahFoto, durasiUnggahEfektif } from '@/lib/unggahFoto';
 
@@ -35,7 +35,7 @@ export default async function Koreksi({
   });
   if (!p || !p.sesi.ditutupAt || !mengampuKelas(guru.penugasan, p.siswa.kelasId, p.sesi.paket.mapelId)) notFound();
   const dari = Number(sp.dari ?? p.sesiId);
-  const rekap = await rekapKelas(dari, p.siswa.kelasId);
+  const rekap = await pesertaKelas(dari, p.siswa.kelasId);
   const urut = rekap.baris.filter((b) => b.jamMasuk);
   const i = urut.findIndex((b) => b.pesertaId === p.id);
   const href = (b?: (typeof urut)[number]) => (b ? `/guru/koreksi/${b.sesiId}/${b.pesertaId}?kelas=${p.siswa.kelasId}&dari=${dari}` : null);
