@@ -29,9 +29,12 @@ export async function aksesGuru() {
   return a;
 }
 
-/** Guru pemilik paket; bila `ubah`, paket harus Draf (Final harus dibatalkan dulu). */
-export async function aksesPaket(paketId: number, ubah: boolean) {
-  const a = await aksesGuru();
+/**
+ * Guru pemilik paket; bila `ubah`, paket harus Draf (Final harus dibatalkan dulu). `login` diisi pemanggil yang sudah
+ * memanggil aksesGuru() sebelum membaca data lain, supaya login tidak dibaca dua kali (P3-17).
+ */
+export async function aksesPaket(paketId: number, ubah: boolean, login?: Awaited<ReturnType<typeof aksesGuru>>) {
+  const a = login ?? (await aksesGuru());
   const paket = await paketMilikGuru(paketId, a.guru.id);
   if (!paket) throw new GalatApi(404, 'Paket tidak ditemukan.');
   if (ubah && paket.status === 'FINAL') throw new GalatApi(409, 'Paket berstatus Final. Batalkan status Final terlebih dahulu untuk mengubah soal.');

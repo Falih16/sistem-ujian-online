@@ -14,6 +14,7 @@ import { PUT as simpanPoinEsai } from '@/app/api/guru/nilai/[pesertaId]/esai/[so
 import { POST as kunciNilai } from '@/app/api/guru/nilai/kunci/route';
 import { POST as buatPaket } from '@/app/api/guru/paket/route';
 import { POST as salinPaket } from '@/app/api/guru/paket/[id]/salin/route';
+import { DELETE as hapusSoal, PUT as ubahSoal } from '@/app/api/guru/soal/[id]/route';
 import { GET as templatSoal } from '@/app/api/guru/templat-soal/route';
 import { POST as unggahGambar } from '@/app/api/unggah/route';
 
@@ -27,6 +28,9 @@ const PANGGILAN: [string, () => Promise<Response>][] = [
   ['GET templat soal', () => templatSoal()],
   ['PUT nilai per siswa', () => simpanNilai(new Request('http://uji/api/guru/nilai/1', json('PUT', { nilaiAkhir: 80 })), params({ pesertaId: '1' }))],
   ['POST paket baru', () => buatPaket(new Request('http://uji/api/guru/paket', json('POST', { mapelId: 1, tingkat: 'X', jenisUjian: 'PTS' })))],
+  // soal/[id] memakai id yang tidak ada: penjaga harus menolak sebelum mencari soal, bukan menjawab 404.
+  ['PUT ubah soal', () => ubahSoal(new Request('http://uji/api/guru/soal/999999999', json('PUT', { tipe: 'PG', teks: 'x' })), params({ id: '999999999' }))],
+  ['DELETE hapus soal', () => hapusSoal(new Request('http://uji/api/guru/soal/999999999', { method: 'DELETE' }), params({ id: '999999999' }))],
   ['POST unggah gambar', () => unggahGambar(new Request('http://uji/api/unggah', { method: 'POST', body: new FormData() }))],
 ];
 
